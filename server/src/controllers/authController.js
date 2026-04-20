@@ -1,5 +1,6 @@
 import userRepository from '../repositories/userRepository.js';
 import { signToken } from '../utils/jwt.js';
+import { env } from '../config/env.js';
 
 function safeUser(user) {
   const obj = user.toObject();
@@ -56,4 +57,9 @@ export async function login(req, res, next) {
 
 export async function me(req, res) {
   res.json({ user: req.user });
+}
+
+export function googleCallback(req, res) {
+  const token = signToken({ id: req.user._id, role: req.user.role });
+  res.redirect(`${env.FRONTEND_URL}/auth/callback?token=${token}`);
 }

@@ -4,12 +4,14 @@ import { connectDB } from './src/config/db.js';
 import express from 'express';
 import cors from 'cors';
 import authRoutes from './src/routes/authRoutes.js';
+import passport from './src/config/passport.js';
 import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
 
 const app = express();
 
 app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
 app.use(express.json());
+app.use(passport.initialize());
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', service: 'cineverse-server' });

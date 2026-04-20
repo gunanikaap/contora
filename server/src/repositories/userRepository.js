@@ -28,6 +28,10 @@ const userRepository = {
   updateRole(userId, role) {
     return User.findByIdAndUpdate(userId, { role }, { new: true });
   },
+
+  linkGoogleAccount(userId, { googleId, avatar }) {
+    return User.findByIdAndUpdate(userId, { googleId, avatar }, { new: true });
+  },
 };
 
 export default userRepository;
