@@ -1,31 +1,43 @@
 import { useEffect, useState } from 'react';
-import apiClient from '../api/client.js';
+import { moviesApi } from '../api/movies.js';
+import MovieGrid from '../components/MovieGrid.jsx';
 
 export default function Home() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
+  const [movies, setMovies] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    apiClient
-      .get('/health')
-      .then((res) => setData(res.data))
-      .catch((err) => setError(err.message))
+    moviesApi
+      .getTrending()
+      .then((res) => setMovies(res.data.results ?? []))
+      .catch((err) => setError(err.response?.data?.error ?? err.message))
       .finally(() => setLoading(false));
   }, []);
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100 flex items-center justify-center">
-      <div className="text-center space-y-4">
-        <h1 className="text-4xl font-bold tracking-tight">CineVerse</h1>
-        <p className="text-gray-400">Your movie &amp; anime discovery platform</p>
-        {loading && <p className="text-gray-500 text-sm">Checking API...</p>}
-        {error && <p className="text-red-400 font-medium">Error: {error}</p>}
-        {data && (
-          <pre className="bg-gray-800 rounded-lg px-6 py-4 text-left text-sm text-green-400">
-            {JSON.stringify(data, null, 2)}
-          </pre>
+    <div className="bg-gray-950 min-h-screen text-gray-100">
+      <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-8">
+        <div className="text-center space-y-2">
+          <h1 className="text-4xl font-bold tracking-tight">CineVerse</h1>
+          <p className="text-gray-400">Discover movies and anime</p>
+        </div>
+
+        <h2 className="text-xl font-semibold text-gray-200">Trending this week</h2>
+
+        {loading && (
+          <div className="flex justify-center py-16">
+            <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+          </div>
         )}
+
+        {error && (
+          <p className="text-center text-red-400 py-8">
+            Could not load trending movies. Try again later.
+          </p>
+        )}
+
+        {!loading && !error && <MovieGrid movies={movies} />}
       </div>
     </div>
   );

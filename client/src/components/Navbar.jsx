@@ -11,6 +11,9 @@ export default function Navbar() {
       </Link>
 
       <div className="flex items-center gap-4 text-sm">
+        <Link to="/search" className="text-gray-300 hover:text-white transition-colors">
+          Search
+        </Link>
         {user ? (
           <>
             <span className="text-gray-300">

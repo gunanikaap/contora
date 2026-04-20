@@ -7,6 +7,8 @@ import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import AuthCallback from './pages/AuthCallback.jsx';
 import Profile from './pages/Profile.jsx';
+import Search from './pages/Search.jsx';
+import MovieDetails from './pages/MovieDetails.jsx';
 
 export default function App() {
   return (
@@ -26,6 +28,8 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/search" element={<Search />} />
+          <Route path="/movies/:movieId" element={<MovieDetails />} />
         </Routes>
       </div>
     </AuthProvider>

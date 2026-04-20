@@ -1,0 +1,48 @@
+import axios from 'axios';
+import { env } from '../config/env.js';
+
+class TmdbService {
+  constructor() {
+    this.client = axios.create({
+      baseURL: env.TMDB_BASE_URL,
+      params: { api_key: env.TMDB_API_KEY },
+    });
+    this._genreCache = null;
+  }
+
+  async _get(path, params = {}) {
+    try {
+      const { data } = await this.client.get(path, { params });
+      return data;
+    } catch (err) {
+      const status = err.response?.status ?? 'unknown';
+      const message = err.response?.data?.status_message ?? err.message;
+      throw new Error(`TMDB error ${status}: ${message}`);
+    }
+  }
+
+  getTrending() {
+    return this._get('/trending/movie/week');
+  }
+
+  search(query, page = 1) {
+    return this._get('/search/movie', { query, page });
+  }
+
+  getByGenre(genreId, page = 1) {
+    return this._get('/discover/movie', { with_genres: genreId, page });
+  }
+
+  getDetails(movieId) {
+    return this._get(`/movie/${movieId}`, { append_to_response: 'videos,credits' });
+  }
+
+  async getGenres() {
+    if (this._genreCache) return this._genreCache;
+    const data = await this._get('/genre/movie/list');
+    this._genreCache = data;
+    return data;
+  }
+}
+
+export default new TmdbService();
