@@ -1,0 +1,33 @@
+import User from '../models/User.js';
+
+const userRepository = {
+  findByEmail(email) {
+    return User.findOne({ email });
+  },
+
+  findByEmailWithPassword(email) {
+    return User.findOne({ email }).select('+password');
+  },
+
+  findByUsername(username) {
+    return User.findOne({ username });
+  },
+
+  findById(id) {
+    return User.findById(id);
+  },
+
+  findByGoogleId(googleId) {
+    return User.findOne({ googleId });
+  },
+
+  create(data) {
+    return User.create(data);
+  },
+
+  updateRole(userId, role) {
+    return User.findByIdAndUpdate(userId, { role }, { new: true });
+  },
+};
+
+export default userRepository;

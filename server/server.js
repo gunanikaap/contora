@@ -3,6 +3,8 @@ import { env } from './src/config/env.js';
 import { connectDB } from './src/config/db.js';
 import express from 'express';
 import cors from 'cors';
+import authRoutes from './src/routes/authRoutes.js';
+import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
 
 const app = express();
 
@@ -12,6 +14,11 @@ app.use(express.json());
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', service: 'cineverse-server' });
 });
+
+app.use('/api/auth', authRoutes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 connectDB()
   .then(() => {
