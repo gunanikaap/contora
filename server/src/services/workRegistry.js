@@ -12,5 +12,6 @@ export async function getWorkDetails({ workId, workType }) {
   return provider(workId);
 }
 
-// Phase 1: movie provider only. Future phases call register() for tv, anime, book.
+// Phase 1: movie. Phase 2: tv. Future phases call register() for anime, book.
 register('movie', (workId) => tmdbService.getDetails(Number(workId)));
+register('tv', (workId) => tmdbService.getTvDetails(Number(workId)));

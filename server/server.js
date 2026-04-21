@@ -5,6 +5,7 @@ import express from 'express';
 import cors from 'cors';
 import authRoutes from './src/routes/authRoutes.js';
 import movieRoutes from './src/routes/movieRoutes.js';
+import tvRoutes from './src/routes/tvRoutes.js';
 import ratingRoutes from './src/routes/ratingRoutes.js';
 import savedRoutes from './src/routes/savedRoutes.js';
 import consumedRoutes from './src/routes/consumedRoutes.js';
@@ -26,6 +27,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/movies', movieRoutes);
+app.use('/api/tv', tvRoutes);
 app.use('/api/ratings', ratingRoutes);
 
 // New canonical routes (Phase 1+)

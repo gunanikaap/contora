@@ -8,6 +8,7 @@ class TmdbService {
       params: { api_key: env.TMDB_API_KEY },
     });
     this._genreCache = null;
+    this._tvGenreCache = null;
   }
 
   async _get(path, params = {}) {
@@ -64,6 +65,47 @@ class TmdbService {
       'vote_count.gte': minVoteCount,
       page,
     });
+  }
+
+  // TV methods (Phase 2)
+  getTrendingTv() {
+    return this._get('/trending/tv/week');
+  }
+
+  getPopularTv(page = 1) {
+    return this._get('/tv/popular', { page });
+  }
+
+  getTopRatedTv(page = 1) {
+    return this._get('/tv/top_rated', { page });
+  }
+
+  searchTv(query, page = 1) {
+    return this._get('/search/tv', { query, page });
+  }
+
+  getTvByGenre(genreId, page = 1) {
+    return this._get('/discover/tv', { with_genres: genreId, page });
+  }
+
+  getTvDetails(tvId) {
+    return this._get(`/tv/${tvId}`, { append_to_response: 'videos,credits' });
+  }
+
+  async getTvWatchProviders(tvId) {
+    const data = await this._get(`/tv/${tvId}/watch/providers`);
+    return data.results ?? {};
+  }
+
+  getTvContentRatings(tvId) {
+    return this._get(`/tv/${tvId}/content_ratings`);
+  }
+
+  async getTvGenres() {
+    if (this._tvGenreCache) return this._tvGenreCache;
+    const data = await this._get('/genre/tv/list');
+    this._tvGenreCache = data;
+    return data;
   }
 }
 
