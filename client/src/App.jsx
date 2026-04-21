@@ -9,6 +9,7 @@ import AuthCallback from './pages/AuthCallback.jsx';
 import Profile from './pages/Profile.jsx';
 import Search from './pages/Search.jsx';
 import MovieDetails from './pages/MovieDetails.jsx';
+import TVDetails from './pages/TVDetails.jsx';
 import Watchlist from './pages/Watchlist.jsx';
 import Watched from './pages/Watched.jsx';
 import MyRatings from './pages/MyRatings.jsx';
@@ -34,6 +35,7 @@ export default function App() {
           />
           <Route path="/search" element={<Search />} />
           <Route path="/movies/:movieId" element={<MovieDetails />} />
+          <Route path="/tv/:tvId" element={<TVDetails />} />
           <Route
             path="/watchlist"
             element={<ProtectedRoute><Watchlist /></ProtectedRoute>}
