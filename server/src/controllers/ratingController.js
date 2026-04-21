@@ -114,3 +114,43 @@ export async function getMyRatingForMovie(req, res, next) {
     next(err);
   }
 }
+
+// Polymorphic: GET /api/ratings/:workType/:workId
+export async function getWorkRating(req, res, next) {
+  try {
+    const { workType, workId } = req.params;
+    const { average, count } = await ratingRepository.getAverageByWork(
+      workType,
+      String(workId)
+    );
+
+    let myRating = null;
+    if (req.user) {
+      const r = await ratingRepository.findOneByWork(
+        req.user._id,
+        workType,
+        String(workId)
+      );
+      myRating = r?.value ?? null;
+    }
+
+    res.json({ average, count, myRating });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Polymorphic: GET /api/ratings/:workType/:workId/mine
+export async function getMyRatingForWork(req, res, next) {
+  try {
+    const { workType, workId } = req.params;
+    const rating = await ratingRepository.findOneByWork(
+      req.user._id,
+      workType,
+      String(workId)
+    );
+    res.json({ rating: rating ?? null });
+  } catch (err) {
+    next(err);
+  }
+}

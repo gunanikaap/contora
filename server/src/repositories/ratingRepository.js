@@ -33,6 +33,14 @@ const ratingRepository = {
     return result ? { average: result.average, count: result.count } : { average: null, count: 0 };
   },
 
+  async getAverageByWork(workType, workId) {
+    const [result] = await Rating.aggregate([
+      { $match: { workType, workId: String(workId) } },
+      { $group: { _id: null, average: { $avg: '$value' }, count: { $sum: 1 } } },
+    ]);
+    return result ? { average: result.average, count: result.count } : { average: null, count: 0 };
+  },
+
   findOne(userId, movieId) {
     return Rating.findOne({ userId, movieId: Number(movieId) });
   },

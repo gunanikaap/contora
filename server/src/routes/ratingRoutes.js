@@ -8,6 +8,8 @@ import {
   getMyRatings,
   getMovieRating,
   getMyRatingForMovie,
+  getWorkRating,
+  getMyRatingForWork,
 } from '../controllers/ratingController.js';
 
 const router = Router();
@@ -21,7 +23,18 @@ router.delete('/:workType/:workId', requireAuth, unrateByWork);
 router.delete('/:movieId', requireAuth, unrateMovie);
 
 router.get('/me', requireAuth, getMyRatings);
+
+// Route-ordering invariant: the legacy /movie/:movieId[/mine] routes below MUST
+// stay registered BEFORE the polymorphic /:workType/:workId[/mine] routes that
+// follow. Both patterns have the same segment count, so Express resolves by
+// registration order. Reversing them would route /ratings/movie/123 through the
+// polymorphic handler (which matches on workType+workId strings) and break
+// reads for any legacy Rating document that only has a numeric movieId.
 router.get('/movie/:movieId', optionalAuth, getMovieRating);
 router.get('/movie/:movieId/mine', requireAuth, getMyRatingForMovie);
+
+// Polymorphic canonical lookups (Phase 2+)
+router.get('/:workType/:workId', optionalAuth, getWorkRating);
+router.get('/:workType/:workId/mine', requireAuth, getMyRatingForWork);
 
 export default router;
