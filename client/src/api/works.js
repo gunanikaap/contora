@@ -38,11 +38,10 @@ export const worksApi = {
     return apiClient.get('/ratings/me');
   },
   getWorkRating(workType, workId) {
-    // Phase 1: movies only; uses the existing movie aggregate endpoint
-    return apiClient.get(`/ratings/movie/${enc(workId)}`);
+    return apiClient.get(`/ratings/${enc(workType)}/${enc(workId)}`);
   },
   getMyRatingForWork(workType, workId) {
-    return apiClient.get(`/ratings/movie/${enc(workId)}/mine`);
+    return apiClient.get(`/ratings/${enc(workType)}/${enc(workId)}/mine`);
   },
   rate({ workId, workType = 'movie', value, movieSnapshot }) {
     return apiClient.post('/ratings', { workId, workType, value, movieSnapshot });
