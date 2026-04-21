@@ -14,6 +14,9 @@ export default function Navbar() {
         <Link to="/search" className="text-gray-300 hover:text-white transition-colors">
           Search
         </Link>
+        <Link to="/tv" className="text-gray-300 hover:text-white transition-colors">
+          TV
+        </Link>
         {user ? (
           <>
             <Link to="/watchlist" className="text-gray-300 hover:text-white transition-colors">
