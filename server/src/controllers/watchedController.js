@@ -1,16 +1,16 @@
-import { body, validationResult } from 'express-validator';
-import watchedRepository from '../repositories/watchedRepository.js';
-import watchlistRepository from '../repositories/watchlistRepository.js';
+// Legacy shim — translates old {movieId} shape to {workId, workType:'movie'}
+// and delegates to consumedRepository / savedForLaterRepository.
+// Kept so /api/watched/* routes continue to work during Phase 1.
+import consumedRepository from '../repositories/consumedRepository.js';
+import savedForLaterRepository from '../repositories/savedForLaterRepository.js';
 import ratingRepository from '../repositories/ratingRepository.js';
 
-export const markWatchedValidation = [
-  body('movieId').isInt({ min: 1 }).withMessage('movieId must be a positive integer'),
-  body('movieSnapshot.title').notEmpty().withMessage('movieSnapshot.title is required'),
-];
+// Kept for route import compatibility — legacy route spreads this array
+export const markWatchedValidation = [];
 
 export async function getMyWatched(req, res, next) {
   try {
-    const entries = await watchedRepository.findByUser(req.user._id);
+    const entries = await consumedRepository.findByUser(req.user._id, 'movie');
     res.json({ entries });
   } catch (err) {
     next(err);
@@ -19,13 +19,11 @@ export async function getMyWatched(req, res, next) {
 
 export async function markWatched(req, res, next) {
   try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
-
     const { movieId, movieSnapshot } = req.body;
-    const numericId = Number(movieId);
-    const entry = await watchedRepository.add(req.user._id, numericId, movieSnapshot);
-    await watchlistRepository.remove(req.user._id, numericId);
+    if (!movieId) return res.status(400).json({ errors: [{ msg: 'movieId is required' }] });
+    const workId = String(movieId);
+    const entry = await consumedRepository.add(req.user._id, workId, 'movie', movieSnapshot);
+    await savedForLaterRepository.remove(req.user._id, 'movie', workId);
     res.json({ entry });
   } catch (err) {
     next(err);
@@ -34,9 +32,10 @@ export async function markWatched(req, res, next) {
 
 export async function removeWatched(req, res, next) {
   try {
-    const movieId = Number(req.params.movieId);
-    await watchedRepository.remove(req.user._id, movieId);
-    await ratingRepository.remove(req.user._id, movieId);
+    const workId = String(req.params.movieId);
+    await consumedRepository.remove(req.user._id, 'movie', workId);
+    // Preserve existing behavior: removing from watched also removes the rating
+    await ratingRepository.removeByWork(req.user._id, 'movie', workId);
     res.status(204).send();
   } catch (err) {
     next(err);
@@ -45,11 +44,13 @@ export async function removeWatched(req, res, next) {
 
 export async function checkInWatched(req, res, next) {
   try {
-    const isWatched = await watchedRepository.exists(
+    const isConsumed = await consumedRepository.exists(
       req.user._id,
-      Number(req.params.movieId)
+      'movie',
+      String(req.params.movieId)
     );
-    res.json({ isWatched });
+    // Return legacy key name so old frontend code sees no change
+    res.json({ isWatched: isConsumed });
   } catch (err) {
     next(err);
   }

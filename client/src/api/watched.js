@@ -1,19 +1,40 @@
-import apiClient from './client.js';
+// Legacy module — delegates to worksApi so existing call sites continue to work.
+// Callers can migrate to works.js directly in future phases.
+import { worksApi } from './works.js';
+
+function assertValidId(id, label) {
+  if (id == null || id === '' || id === 'undefined' || id === 'null') {
+    throw new Error(`watchedApi.${label}: invalid id "${id}"`);
+  }
+}
 
 export const watchedApi = {
-  add(data) {
-    return apiClient.post('/watched', data);
+  add({ movieId, workId, movieSnapshot }) {
+    const id = movieId ?? workId;
+    assertValidId(id, 'add');
+    return worksApi.markConsumed({
+      workId: String(id),
+      workType: 'movie',
+      movieSnapshot,
+    });
   },
 
-  remove(movieId) {
-    return apiClient.delete(`/watched/${movieId}`);
+  remove(id) {
+    assertValidId(id, 'remove');
+    return worksApi.removeFromConsumed({ workType: 'movie', workId: String(id) });
   },
 
   getMine() {
-    return apiClient.get('/watched/me');
+    return worksApi.getConsumedList();
   },
 
-  contains(movieId) {
-    return apiClient.get(`/watched/contains/${movieId}`);
+  contains(id) {
+    assertValidId(id, 'contains');
+    return worksApi.checkConsumed('movie', String(id)).then((res) => {
+      // Translate { isConsumed } → { isWatched } to preserve legacy response shape
+      const { data } = res;
+      res.data = { isWatched: data.isConsumed };
+      return res;
+    });
   },
 };

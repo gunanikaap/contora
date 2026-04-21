@@ -1,7 +1,7 @@
 import { validationResult } from 'express-validator';
 import ratingRepository from '../repositories/ratingRepository.js';
-import watchlistRepository from '../repositories/watchlistRepository.js';
-import watchedRepository from '../repositories/watchedRepository.js';
+import savedForLaterRepository from '../repositories/savedForLaterRepository.js';
+import consumedRepository from '../repositories/consumedRepository.js';
 import tmdbService from '../services/tmdbService.js';
 
 const MOODS = {
@@ -36,14 +36,17 @@ async function fetchMovieGenres(tmdbId) {
 }
 
 async function getUserFavoriteGenres(userId) {
+  // Only movies contribute to genre affinity in Phase 1
   const allRatings = await ratingRepository.findByUser(userId);
-  const highRated = allRatings.filter((r) => r.value >= 4);
+  const highRated = allRatings.filter((r) => r.value >= 4 && r.workType === 'movie');
   if (highRated.length === 0) return [];
 
   const tallies = new Map();
   await Promise.all(
     highRated.map(async (r) => {
-      const genreIds = await fetchMovieGenres(r.movieId);
+      // workId is a String; TMDB expects a Number
+      const tmdbId = Number(r.workId);
+      const genreIds = await fetchMovieGenres(tmdbId);
       for (const id of genreIds) {
         tallies.set(id, (tallies.get(id) ?? 0) + 1);
       }
@@ -57,15 +60,17 @@ async function getUserFavoriteGenres(userId) {
 }
 
 async function getUserEngagedIds(userId) {
-  const [ratings, watchlist, watched] = await Promise.all([
+  // Filter to movies only for Phase 1 — future phases broaden this
+  const [ratings, saved, consumed] = await Promise.all([
     ratingRepository.findByUser(userId),
-    watchlistRepository.findByUser(userId),
-    watchedRepository.findByUser(userId),
+    savedForLaterRepository.findByUser(userId, 'movie'),
+    consumedRepository.findByUser(userId, 'movie'),
   ]);
   const ids = new Set();
-  for (const r of ratings) ids.add(r.movieId);
-  for (const w of watchlist) ids.add(w.movieId);
-  for (const w of watched) ids.add(w.movieId);
+  // workId is String; TMDB discover returns numeric ids — convert for comparison
+  for (const r of ratings)  if (r.workType === 'movie') ids.add(Number(r.workId));
+  for (const s of saved)    ids.add(Number(s.workId));
+  for (const c of consumed) ids.add(Number(c.workId));
   return ids;
 }
 

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { moviesApi } from '../api/movies.js';
-import { ratingsApi } from '../api/ratings.js';
-import { watchedApi } from '../api/watched.js';
+import { worksApi } from '../api/works.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { useWorkStatus } from '../hooks/useWorkStatus.js';
 import RatingStars from '../components/RatingStars.jsx';
 import WatchlistButton from '../components/WatchlistButton.jsx';
 import WatchedButton from '../components/WatchedButton.jsx';
@@ -19,13 +19,19 @@ export default function MovieDetails() {
   const [movie, setMovie] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [ratingInfo, setRatingInfo] = useState({ average: null, count: 0, myRating: null });
-  const [isWatched, setIsWatched] = useState(false);
-  const [watchedLoading, setWatchedLoading] = useState(true);
+  const [communityRating, setCommunityRating] = useState({ average: null, count: 0 });
   const [watchedBusy, setWatchedBusy] = useState(false);
   const [watchlistBust, setWatchlistBust] = useState(0);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [region, setRegion] = useState(() => localStorage.getItem('cineverse_region') || 'IN');
+
+  // Canonical work-status hook — replaces scattered isWatched / myRating state
+  const workStatus = useWorkStatus(movieId, 'movie');
+
+  function buildSnapshot() {
+    if (!movie) return {};
+    return { title: movie.title, posterPath: movie.poster_path, releaseDate: movie.release_date };
+  }
 
   useEffect(() => {
     setLoading(true);
@@ -34,40 +40,21 @@ export default function MovieDetails() {
       .then((res) => setMovie(res.data))
       .catch((err) => setError(err.response?.data?.error ?? err.message))
       .finally(() => setLoading(false));
-    ratingsApi
-      .getMovieRating(movieId)
-      .then((res) => setRatingInfo(res.data))
+    worksApi
+      .getWorkRating('movie', String(movieId))
+      .then((res) => setCommunityRating({ average: res.data.average, count: res.data.count }))
       .catch(() => {});
   }, [movieId]);
 
-  useEffect(() => {
-    if (!user) {
-      setWatchedLoading(false);
-      return;
-    }
-    watchedApi
-      .contains(movieId)
-      .then((res) => setIsWatched(res.data.isWatched))
-      .catch(() => {})
-      .finally(() => setWatchedLoading(false));
-  }, [movieId, user]);
-
   async function handleRate(value) {
     if (!movie) return;
-    const movieSnapshot = {
-      title: movie.title,
-      posterPath: movie.poster_path,
-      releaseDate: movie.release_date,
-    };
-    await ratingsApi.rate({ movieId: Number(movieId), value, movieSnapshot });
-    setRatingInfo((prev) => ({ ...prev, myRating: value }));
-    setIsWatched(true);
+    await workStatus.rate(value, buildSnapshot());
     setWatchlistBust((prev) => prev + 1);
   }
 
   function handleToggleWatched() {
     if (!movie) return;
-    if (isWatched) {
+    if (workStatus.isConsumed) {
       setShowRemoveConfirm(true);
     } else {
       doMarkWatched();
@@ -77,13 +64,7 @@ export default function MovieDetails() {
   async function doMarkWatched() {
     setWatchedBusy(true);
     try {
-      const movieSnapshot = {
-        title: movie.title,
-        posterPath: movie.poster_path,
-        releaseDate: movie.release_date,
-      };
-      await watchedApi.add({ movieId: Number(movieId), movieSnapshot });
-      setIsWatched(true);
+      await workStatus.consume(buildSnapshot());
       setWatchlistBust((prev) => prev + 1);
     } finally {
       setWatchedBusy(false);
@@ -94,9 +75,7 @@ export default function MovieDetails() {
     setShowRemoveConfirm(false);
     setWatchedBusy(true);
     try {
-      await watchedApi.remove(Number(movieId));
-      setIsWatched(false);
-      setRatingInfo((prev) => ({ ...prev, myRating: null }));
+      await workStatus.unconsume();
     } finally {
       setWatchedBusy(false);
     }
@@ -233,12 +212,12 @@ export default function MovieDetails() {
             </div>
             <div className="flex items-center gap-2">
               <span className="text-gray-400 w-36 shrink-0">CineVerse Community</span>
-              {movie.cineVerseRating != null ? (
+              {communityRating.average != null ? (
                 <span className="flex items-center gap-1.5 text-gray-200">
                   <span className="text-yellow-400">★</span>
-                  {movie.cineVerseRating.toFixed(1)}
+                  {communityRating.average.toFixed(1)}
                   <span className="text-gray-500">
-                    ({movie.cineVerseRatingCount.toLocaleString()} rating{movie.cineVerseRatingCount !== 1 ? 's' : ''})
+                    ({communityRating.count.toLocaleString()} rating{communityRating.count !== 1 ? 's' : ''})
                   </span>
                 </span>
               ) : (
@@ -251,21 +230,17 @@ export default function MovieDetails() {
             <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-gray-800">
               <div className="space-y-1">
                 <p className="text-xs text-gray-500">Your rating</p>
-                <RatingStars value={ratingInfo.myRating} onRate={handleRate} size="lg" />
+                <RatingStars value={workStatus.rating} onRate={handleRate} size="lg" />
               </div>
               <div className="pt-4 flex flex-wrap gap-2">
                 <WatchlistButton
                   key={watchlistBust}
                   movieId={Number(movieId)}
-                  movieSnapshot={{
-                    title: movie.title,
-                    posterPath: movie.poster_path,
-                    releaseDate: movie.release_date,
-                  }}
+                  movieSnapshot={buildSnapshot()}
                 />
-                {!watchedLoading && (
+                {!workStatus.loading && (
                   <WatchedButton
-                    isWatched={isWatched}
+                    isWatched={workStatus.isConsumed}
                     busy={watchedBusy}
                     onClick={handleToggleWatched}
                   />
@@ -323,8 +298,8 @@ export default function MovieDetails() {
         open={showRemoveConfirm}
         title="Remove from Watched?"
         message={
-          ratingInfo.myRating
-            ? `This will also remove your ${ratingInfo.myRating}-star rating for this movie.`
+          workStatus.rating
+            ? `This will also remove your ${workStatus.rating}-star rating for this movie.`
             : null
         }
         confirmLabel="Remove"

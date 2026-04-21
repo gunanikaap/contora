@@ -6,6 +6,8 @@ import cors from 'cors';
 import authRoutes from './src/routes/authRoutes.js';
 import movieRoutes from './src/routes/movieRoutes.js';
 import ratingRoutes from './src/routes/ratingRoutes.js';
+import savedRoutes from './src/routes/savedRoutes.js';
+import consumedRoutes from './src/routes/consumedRoutes.js';
 import watchlistRoutes from './src/routes/watchlistRoutes.js';
 import watchedRoutes from './src/routes/watchedRoutes.js';
 import recommendRoutes from './src/routes/recommendRoutes.js';
@@ -25,8 +27,15 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/movies', movieRoutes);
 app.use('/api/ratings', ratingRoutes);
+
+// New canonical routes (Phase 1+)
+app.use('/api/saved', savedRoutes);
+app.use('/api/consumed', consumedRoutes);
+
+// Legacy shim routes — delegate to new controllers; kept so un-migrated callers don't 404
 app.use('/api/watchlist', watchlistRoutes);
 app.use('/api/watched', watchedRoutes);
+
 app.use('/api/recommend', recommendRoutes);
 
 app.use(notFoundHandler);

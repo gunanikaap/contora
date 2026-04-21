@@ -1,16 +1,20 @@
 import Rating from '../models/Rating.js';
 
 const ratingRepository = {
-  upsert(userId, movieId, value, movieSnapshot) {
+  upsert(userId, workId, workType, value, movieSnapshot) {
     return Rating.findOneAndUpdate(
-      { userId, movieId },
-      { value, movieSnapshot },
+      { userId, workType, workId },
+      { value, movieSnapshot, movieId: Number(workId) || undefined },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
   },
 
   remove(userId, movieId) {
-    return Rating.findOneAndDelete({ userId, movieId });
+    return Rating.findOneAndDelete({ userId, movieId: Number(movieId) });
+  },
+
+  removeByWork(userId, workType, workId) {
+    return Rating.findOneAndDelete({ userId, workType, workId });
   },
 
   findByUser(userId) {
@@ -18,7 +22,7 @@ const ratingRepository = {
   },
 
   findByMovie(movieId) {
-    return Rating.find({ movieId }).sort({ createdAt: -1 });
+    return Rating.find({ movieId: Number(movieId) }).sort({ createdAt: -1 });
   },
 
   async getAverage(movieId) {
@@ -30,7 +34,11 @@ const ratingRepository = {
   },
 
   findOne(userId, movieId) {
-    return Rating.findOne({ userId, movieId });
+    return Rating.findOne({ userId, movieId: Number(movieId) });
+  },
+
+  findOneByWork(userId, workType, workId) {
+    return Rating.findOne({ userId, workType, workId });
   },
 };
 

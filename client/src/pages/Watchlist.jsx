@@ -7,6 +7,12 @@ import RatingStars from '../components/RatingStars.jsx';
 
 const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
+// New SavedForLater docs expose workId (String). Legacy docs had movieId (Number).
+// Prefer workId; fall back to movieId so mixed data during migration still works.
+function entryId(entry) {
+  return entry?.workId ?? (entry?.movieId != null ? String(entry.movieId) : undefined);
+}
+
 export default function Watchlist() {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -36,32 +42,33 @@ export default function Watchlist() {
 
   async function handleSubmitWatched(withRating) {
     if (!promptEntry) return;
-    const { movieId, movieSnapshot } = promptEntry;
+    const id = entryId(promptEntry);
+    const { movieSnapshot } = promptEntry;
     setModalBusy(true);
     try {
       if (withRating && promptRating) {
-        // Rating creation auto-upserts Watched and removes Watchlist (backend contract)
-        await ratingsApi.rate({ movieId, value: promptRating, movieSnapshot });
+        // Rating creation auto-upserts Consumed and removes SavedForLater (backend contract)
+        await ratingsApi.rate({ movieId: id, value: promptRating, movieSnapshot });
       } else {
-        // Just mark as watched — backend removes the Watchlist entry
-        await watchedApi.add({ movieId, movieSnapshot });
+        // Just mark as watched — backend removes the SavedForLater entry
+        await watchedApi.add({ movieId: id, movieSnapshot });
       }
       closePrompt();
-      setEntries((prev) => prev.filter((e) => e.movieId !== movieId));
+      setEntries((prev) => prev.filter((e) => entryId(e) !== id));
     } finally {
       setModalBusy(false);
     }
   }
 
-  async function handleRemoveFromWatchlist(movieId) {
-    setBusyIds((prev) => new Set([...prev, movieId]));
+  async function handleRemoveFromWatchlist(id) {
+    setBusyIds((prev) => new Set([...prev, id]));
     try {
-      await watchlistApi.remove(movieId);
-      setEntries((prev) => prev.filter((e) => e.movieId !== movieId));
+      await watchlistApi.remove(id);
+      setEntries((prev) => prev.filter((e) => entryId(e) !== id));
     } finally {
       setBusyIds((prev) => {
         const next = new Set(prev);
-        next.delete(movieId);
+        next.delete(id);
         return next;
       });
     }
@@ -89,10 +96,11 @@ export default function Watchlist() {
         {!loading && !error && entries.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
             {entries.map((entry) => {
-              const busy = busyIds.has(entry.movieId);
+              const id = entryId(entry);
+              const busy = busyIds.has(id);
               return (
                 <div key={entry._id} className="bg-gray-900 rounded-lg overflow-hidden">
-                  <Link to={`/movies/${entry.movieId}`}>
+                  <Link to={`/movies/${id}`}>
                     {entry.movieSnapshot?.posterPath ? (
                       <img
                         src={`${IMG_BASE}${entry.movieSnapshot.posterPath}`}
@@ -118,7 +126,7 @@ export default function Watchlist() {
                       ✓ Mark as Watched
                     </button>
                     <button
-                      onClick={() => handleRemoveFromWatchlist(entry.movieId)}
+                      onClick={() => handleRemoveFromWatchlist(id)}
                       disabled={busy}
                       className="text-xs text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
                     >

@@ -1,19 +1,35 @@
-import apiClient from './client.js';
+// Legacy module — delegates to worksApi so existing call sites continue to work.
+// Callers can migrate to works.js directly in future phases.
+import { worksApi } from './works.js';
+
+function assertValidId(id, label) {
+  if (id == null || id === '' || id === 'undefined' || id === 'null') {
+    throw new Error(`watchlistApi.${label}: invalid id "${id}"`);
+  }
+}
 
 export const watchlistApi = {
-  add(data) {
-    return apiClient.post('/watchlist', data);
+  add({ movieId, workId, movieSnapshot }) {
+    const id = movieId ?? workId;
+    assertValidId(id, 'add');
+    return worksApi.addToSaved({
+      workId: String(id),
+      workType: 'movie',
+      movieSnapshot,
+    });
   },
 
-  remove(movieId) {
-    return apiClient.delete(`/watchlist/${movieId}`);
+  remove(id) {
+    assertValidId(id, 'remove');
+    return worksApi.removeFromSaved({ workType: 'movie', workId: String(id) });
   },
 
   getMine() {
-    return apiClient.get('/watchlist/me');
+    return worksApi.getSavedList();
   },
 
-  contains(movieId) {
-    return apiClient.get(`/watchlist/contains/${movieId}`);
+  contains(id) {
+    assertValidId(id, 'contains');
+    return worksApi.checkSaved('movie', String(id));
   },
 };

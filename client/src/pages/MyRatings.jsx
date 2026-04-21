@@ -5,6 +5,11 @@ import RatingStars from '../components/RatingStars.jsx';
 
 const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
+// New Rating docs expose workId (String). Legacy docs had movieId (Number).
+function ratingId(r) {
+  return r?.workId ?? (r?.movieId != null ? String(r.movieId) : undefined);
+}
+
 export default function MyRatings() {
   const [ratings, setRatings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,9 +23,9 @@ export default function MyRatings() {
       .finally(() => setLoading(false));
   }, []);
 
-  async function handleUnrate(movieId) {
-    await ratingsApi.unrate(movieId);
-    setRatings((prev) => prev.filter((r) => r.movieId !== movieId));
+  async function handleUnrate(id) {
+    await ratingsApi.unrate(id);
+    setRatings((prev) => prev.filter((r) => ratingId(r) !== id));
   }
 
   return (
@@ -42,36 +47,39 @@ export default function MyRatings() {
 
         {!loading && !error && ratings.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {ratings.map((r) => (
-              <div key={r._id} className="bg-gray-900 rounded-lg overflow-hidden">
-                <Link to={`/movies/${r.movieId}`}>
-                  {r.movieSnapshot?.posterPath ? (
-                    <img
-                      src={`${IMG_BASE}${r.movieSnapshot.posterPath}`}
-                      alt={r.movieSnapshot.title}
-                      className="w-full aspect-[2/3] object-cover hover:opacity-90 transition-opacity"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="w-full aspect-[2/3] bg-gray-800 flex items-center justify-center text-gray-600 text-sm">
-                      No poster
-                    </div>
-                  )}
-                </Link>
-                <div className="p-3 space-y-2">
-                  <p className="text-white text-sm font-medium leading-tight line-clamp-2">
-                    {r.movieSnapshot?.title ?? 'Unknown'}
-                  </p>
-                  <RatingStars value={r.value} readOnly size="sm" />
-                  <button
-                    onClick={() => handleUnrate(r.movieId)}
-                    className="text-xs text-red-400 hover:text-red-300 transition-colors"
-                  >
-                    Remove rating
-                  </button>
+            {ratings.map((r) => {
+              const id = ratingId(r);
+              return (
+                <div key={r._id} className="bg-gray-900 rounded-lg overflow-hidden">
+                  <Link to={`/movies/${id}`}>
+                    {r.movieSnapshot?.posterPath ? (
+                      <img
+                        src={`${IMG_BASE}${r.movieSnapshot.posterPath}`}
+                        alt={r.movieSnapshot.title}
+                        className="w-full aspect-[2/3] object-cover hover:opacity-90 transition-opacity"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="w-full aspect-[2/3] bg-gray-800 flex items-center justify-center text-gray-600 text-sm">
+                        No poster
+                      </div>
+                    )}
+                  </Link>
+                  <div className="p-3 space-y-2">
+                    <p className="text-white text-sm font-medium leading-tight line-clamp-2">
+                      {r.movieSnapshot?.title ?? 'Unknown'}
+                    </p>
+                    <RatingStars value={r.value} readOnly size="sm" />
+                    <button
+                      onClick={() => handleUnrate(id)}
+                      className="text-xs text-red-400 hover:text-red-300 transition-colors"
+                    >
+                      Remove rating
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

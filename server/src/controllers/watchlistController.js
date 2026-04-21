@@ -1,18 +1,21 @@
-import { body, validationResult } from 'express-validator';
-import watchlistRepository from '../repositories/watchlistRepository.js';
+// Legacy shim — translates old {movieId} shape to {workId, workType:'movie'}
+// and delegates to savedForLaterRepository.
+// Kept so /api/watchlist/* routes continue to work during Phase 1.
+import savedForLaterRepository from '../repositories/savedForLaterRepository.js';
 
-export const addToWatchlistValidation = [
-  body('movieId').isInt({ min: 1 }).withMessage('movieId must be a positive integer'),
-  body('movieSnapshot.title').notEmpty().withMessage('movieSnapshot.title is required'),
-];
+// Kept for route import compatibility — legacy route spreads this array
+export const addToWatchlistValidation = [];
 
 export async function addToWatchlist(req, res, next) {
   try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
-
     const { movieId, movieSnapshot } = req.body;
-    const entry = await watchlistRepository.add(req.user._id, Number(movieId), movieSnapshot);
+    if (!movieId) return res.status(400).json({ errors: [{ msg: 'movieId is required' }] });
+    const entry = await savedForLaterRepository.add(
+      req.user._id,
+      String(movieId),
+      'movie',
+      movieSnapshot
+    );
     res.json({ entry });
   } catch (err) {
     next(err);
@@ -21,7 +24,7 @@ export async function addToWatchlist(req, res, next) {
 
 export async function removeFromWatchlist(req, res, next) {
   try {
-    await watchlistRepository.remove(req.user._id, Number(req.params.movieId));
+    await savedForLaterRepository.remove(req.user._id, 'movie', String(req.params.movieId));
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -30,7 +33,7 @@ export async function removeFromWatchlist(req, res, next) {
 
 export async function getMyWatchlist(req, res, next) {
   try {
-    const entries = await watchlistRepository.findByUser(req.user._id);
+    const entries = await savedForLaterRepository.findByUser(req.user._id, 'movie');
     res.json({ entries });
   } catch (err) {
     next(err);
@@ -39,9 +42,10 @@ export async function getMyWatchlist(req, res, next) {
 
 export async function checkInWatchlist(req, res, next) {
   try {
-    const inList = await watchlistRepository.exists(
+    const inList = await savedForLaterRepository.exists(
       req.user._id,
-      Number(req.params.movieId)
+      'movie',
+      String(req.params.movieId)
     );
     res.json({ inList });
   } catch (err) {

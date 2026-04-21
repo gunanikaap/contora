@@ -7,6 +7,11 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 
 const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
+// New Consumed/Rating docs expose workId (String). Legacy docs had movieId (Number).
+function entryId(doc) {
+  return doc?.workId ?? (doc?.movieId != null ? String(doc.movieId) : undefined);
+}
+
 export default function Watched() {
   const [entries, setEntries] = useState([]);
   const [ratingsMap, setRatingsMap] = useState({});
@@ -20,7 +25,8 @@ export default function Watched() {
         setEntries(watchedRes.data.entries ?? []);
         const map = {};
         (ratingsRes.data.ratings ?? []).forEach((r) => {
-          map[r.movieId] = r.value;
+          const id = entryId(r);
+          if (id) map[id] = r.value;
         });
         setRatingsMap(map);
       })
@@ -28,10 +34,10 @@ export default function Watched() {
       .finally(() => setLoading(false));
   }, []);
 
-  function requestRemove(movieId) {
-    const rating = ratingsMap[movieId];
+  function requestRemove(id) {
+    const rating = ratingsMap[id];
     setConfirmState({
-      movieId,
+      id,
       message: rating
         ? `This will also remove your ${rating}-star rating for this movie.`
         : null,
@@ -40,13 +46,13 @@ export default function Watched() {
 
   async function doRemove() {
     if (!confirmState) return;
-    const { movieId } = confirmState;
+    const { id } = confirmState;
     setConfirmState(null);
-    await watchedApi.remove(movieId);
-    setEntries((prev) => prev.filter((e) => e.movieId !== movieId));
+    await watchedApi.remove(id);
+    setEntries((prev) => prev.filter((e) => entryId(e) !== id));
     setRatingsMap((prev) => {
       const next = { ...prev };
-      delete next[movieId];
+      delete next[id];
       return next;
     });
   }
@@ -72,40 +78,43 @@ export default function Watched() {
 
         {!loading && !error && entries.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {entries.map((entry) => (
-              <div key={entry._id} className="bg-gray-900 rounded-lg overflow-hidden">
-                <Link to={`/movies/${entry.movieId}`}>
-                  {entry.movieSnapshot?.posterPath ? (
-                    <img
-                      src={`${IMG_BASE}${entry.movieSnapshot.posterPath}`}
-                      alt={entry.movieSnapshot.title}
-                      className="w-full aspect-[2/3] object-cover hover:opacity-90 transition-opacity"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="w-full aspect-[2/3] bg-gray-800 flex items-center justify-center text-gray-600 text-sm">
-                      No poster
-                    </div>
-                  )}
-                </Link>
-                <div className="p-3 space-y-2">
-                  <p className="text-white text-sm font-medium leading-tight line-clamp-2">
-                    {entry.movieSnapshot?.title ?? 'Unknown'}
-                  </p>
-                  {ratingsMap[entry.movieId] ? (
-                    <RatingStars value={ratingsMap[entry.movieId]} readOnly size="sm" />
-                  ) : (
-                    <p className="text-xs text-gray-500">Not rated</p>
-                  )}
-                  <button
-                    onClick={() => requestRemove(entry.movieId)}
-                    className="text-xs text-red-400 hover:text-red-300 transition-colors"
-                  >
-                    Remove from Watched
-                  </button>
+            {entries.map((entry) => {
+              const id = entryId(entry);
+              return (
+                <div key={entry._id} className="bg-gray-900 rounded-lg overflow-hidden">
+                  <Link to={`/movies/${id}`}>
+                    {entry.movieSnapshot?.posterPath ? (
+                      <img
+                        src={`${IMG_BASE}${entry.movieSnapshot.posterPath}`}
+                        alt={entry.movieSnapshot.title}
+                        className="w-full aspect-[2/3] object-cover hover:opacity-90 transition-opacity"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="w-full aspect-[2/3] bg-gray-800 flex items-center justify-center text-gray-600 text-sm">
+                        No poster
+                      </div>
+                    )}
+                  </Link>
+                  <div className="p-3 space-y-2">
+                    <p className="text-white text-sm font-medium leading-tight line-clamp-2">
+                      {entry.movieSnapshot?.title ?? 'Unknown'}
+                    </p>
+                    {ratingsMap[id] ? (
+                      <RatingStars value={ratingsMap[id]} readOnly size="sm" />
+                    ) : (
+                      <p className="text-xs text-gray-500">Not rated</p>
+                    )}
+                    <button
+                      onClick={() => requestRemove(id)}
+                      className="text-xs text-red-400 hover:text-red-300 transition-colors"
+                    >
+                      Remove from Watched
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

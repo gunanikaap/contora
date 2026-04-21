@@ -1,38 +1,71 @@
-import { body, param, validationResult } from 'express-validator';
+import { body, validationResult } from 'express-validator';
 import ratingRepository from '../repositories/ratingRepository.js';
-import watchedRepository from '../repositories/watchedRepository.js';
-import watchlistRepository from '../repositories/watchlistRepository.js';
+import consumedRepository from '../repositories/consumedRepository.js';
+import savedForLaterRepository from '../repositories/savedForLaterRepository.js';
 
+// Accepts { workId, workType, value, movieSnapshot }
+// OR legacy  { movieId, value, movieSnapshot } — treated as workType='movie'
 export const rateMovieValidation = [
-  body('movieId').isInt({ min: 1 }).withMessage('movieId must be a positive integer'),
   body('value').isInt({ min: 1, max: 5 }).withMessage('value must be 1–5'),
   body('movieSnapshot.title').notEmpty().withMessage('movieSnapshot.title is required'),
 ];
+
+function resolveWork(body) {
+  if (body.workId != null) {
+    return { workId: String(body.workId), workType: body.workType ?? 'movie' };
+  }
+  if (body.movieId != null) {
+    return { workId: String(body.movieId), workType: 'movie' };
+  }
+  return null;
+}
 
 export async function rateMovie(req, res, next) {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
-    const { movieId, value, movieSnapshot } = req.body;
-    const numericId = Number(movieId);
+    const work = resolveWork(req.body);
+    if (!work) {
+      return res.status(400).json({ errors: [{ msg: 'workId or movieId is required' }] });
+    }
+
+    const { workId, workType } = work;
+    const { value, movieSnapshot } = req.body;
+
     const rating = await ratingRepository.upsert(
       req.user._id,
-      numericId,
+      workId,
+      workType,
       Number(value),
       movieSnapshot
     );
-    await watchedRepository.add(req.user._id, numericId, movieSnapshot);
-    await watchlistRepository.remove(req.user._id, numericId);
+
+    // Auto-move: upsert consumed, remove from saved-for-later
+    await consumedRepository.add(req.user._id, workId, workType, movieSnapshot);
+    await savedForLaterRepository.remove(req.user._id, workType, workId);
+
     res.json({ rating });
   } catch (err) {
     next(err);
   }
 }
 
+// New canonical delete: DELETE /api/ratings/:workType/:workId
+export async function unrateByWork(req, res, next) {
+  try {
+    const { workType, workId } = req.params;
+    await ratingRepository.removeByWork(req.user._id, workType, workId);
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Legacy delete: DELETE /api/ratings/:movieId — kept for backward compat
 export async function unrateMovie(req, res, next) {
   try {
-    await ratingRepository.remove(req.user._id, Number(req.params.movieId));
+    await ratingRepository.remove(req.user._id, req.params.movieId);
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -42,7 +75,12 @@ export async function unrateMovie(req, res, next) {
 export async function getMyRatings(req, res, next) {
   try {
     const ratings = await ratingRepository.findByUser(req.user._id);
-    res.json({ ratings });
+    // Additive: include tmdbId alias so any frontend code still reading it doesn't break
+    const shaped = ratings.map((r) => ({
+      ...r.toObject(),
+      tmdbId: r.movieId ?? (r.workId ? Number(r.workId) : undefined),
+    }));
+    res.json({ ratings: shaped });
   } catch (err) {
     next(err);
   }

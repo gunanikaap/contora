@@ -1,0 +1,101 @@
+import { useState, useEffect, useCallback } from 'react';
+import { worksApi } from '../api/works.js';
+
+// Per-session cache keyed by "workType:workId" so MovieDetails doesn't re-fetch on every render.
+const statusCache = new Map();
+
+function cacheKey(workType, workId) {
+  return `${workType}:${workId}`;
+}
+
+export function useWorkStatus(workId, workType = 'movie') {
+  const key = cacheKey(workType, workId);
+
+  const [state, setState] = useState(() => {
+    const cached = statusCache.get(key);
+    return cached ?? { isSaved: false, isConsumed: false, rating: null, loading: true };
+  });
+
+  const fetchStatus = useCallback(async () => {
+    if (!workId) return;
+    setState((s) => ({ ...s, loading: true }));
+    try {
+      const [savedRes, consumedRes, ratingRes] = await Promise.all([
+        worksApi.checkSaved(workType, String(workId)),
+        worksApi.checkConsumed(workType, String(workId)),
+        worksApi.getMyRatingForWork(workType, String(workId)),
+      ]);
+      const next = {
+        isSaved: savedRes.data.inList ?? false,
+        isConsumed: consumedRes.data.isConsumed ?? false,
+        rating: ratingRes.data.rating?.value ?? null,
+        loading: false,
+      };
+      statusCache.set(key, next);
+      setState(next);
+    } catch {
+      setState((s) => ({ ...s, loading: false }));
+    }
+  }, [workId, workType, key]);
+
+  useEffect(() => {
+    if (!statusCache.has(key)) {
+      fetchStatus();
+    } else {
+      setState({ ...statusCache.get(key), loading: false });
+    }
+  }, [key, fetchStatus]);
+
+  const save = useCallback(async (movieSnapshot) => {
+    await worksApi.addToSaved({ workId: String(workId), workType, movieSnapshot });
+    const next = { ...statusCache.get(key), isSaved: true };
+    statusCache.set(key, next);
+    setState((s) => ({ ...s, isSaved: true }));
+  }, [workId, workType, key]);
+
+  const unsave = useCallback(async () => {
+    await worksApi.removeFromSaved({ workType, workId: String(workId) });
+    const next = { ...statusCache.get(key), isSaved: false };
+    statusCache.set(key, next);
+    setState((s) => ({ ...s, isSaved: false }));
+  }, [workId, workType, key]);
+
+  const consume = useCallback(async (movieSnapshot) => {
+    await worksApi.markConsumed({ workId: String(workId), workType, movieSnapshot });
+    const next = { ...statusCache.get(key), isConsumed: true, isSaved: false };
+    statusCache.set(key, next);
+    setState((s) => ({ ...s, isConsumed: true, isSaved: false }));
+  }, [workId, workType, key]);
+
+  const unconsume = useCallback(async () => {
+    await worksApi.removeFromConsumed({ workType, workId: String(workId) });
+    const next = { ...statusCache.get(key), isConsumed: false, rating: null };
+    statusCache.set(key, next);
+    setState((s) => ({ ...s, isConsumed: false, rating: null }));
+  }, [workId, workType, key]);
+
+  const rate = useCallback(async (value, movieSnapshot) => {
+    await worksApi.rate({ workId: String(workId), workType, value, movieSnapshot });
+    const next = { ...statusCache.get(key), rating: value, isConsumed: true, isSaved: false };
+    statusCache.set(key, next);
+    setState((s) => ({ ...s, rating: value, isConsumed: true, isSaved: false }));
+  }, [workId, workType, key]);
+
+  const unrate = useCallback(async () => {
+    await worksApi.removeRating({ workType, workId: String(workId) });
+    const next = { ...statusCache.get(key), rating: null };
+    statusCache.set(key, next);
+    setState((s) => ({ ...s, rating: null }));
+  }, [workId, workType, key]);
+
+  return {
+    ...state,
+    refresh: fetchStatus,
+    save,
+    unsave,
+    consume,
+    unconsume,
+    rate,
+    unrate,
+  };
+}
