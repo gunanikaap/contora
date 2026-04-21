@@ -11,6 +11,8 @@ import Search from './pages/Search.jsx';
 import MovieDetails from './pages/MovieDetails.jsx';
 import TVDetails from './pages/TVDetails.jsx';
 import TVHome from './pages/TVHome.jsx';
+import AnimeHome from './pages/AnimeHome.jsx';
+import AnimeDetails from './pages/AnimeDetails.jsx';
 import Watchlist from './pages/Watchlist.jsx';
 import Watched from './pages/Watched.jsx';
 import MyRatings from './pages/MyRatings.jsx';
@@ -38,6 +40,8 @@ export default function App() {
           <Route path="/movies/:movieId" element={<MovieDetails />} />
           <Route path="/tv" element={<TVHome />} />
           <Route path="/tv/:tvId" element={<TVDetails />} />
+          <Route path="/anime" element={<AnimeHome />} />
+          <Route path="/anime/:animeId" element={<AnimeDetails />} />
           <Route
             path="/watchlist"
             element={<ProtectedRoute><Watchlist /></ProtectedRoute>}

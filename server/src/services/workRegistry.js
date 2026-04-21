@@ -1,4 +1,5 @@
 import tmdbService from './tmdbService.js';
+import animeProvider from './animeProvider.js';
 
 const providers = new Map();
 
@@ -12,6 +13,7 @@ export async function getWorkDetails({ workId, workType }) {
   return provider(workId);
 }
 
-// Phase 1: movie. Phase 2: tv. Future phases call register() for anime, book.
+// Phase 1: movie. Phase 2: tv. Phase 3: anime. Future phases call register() for book.
 register('movie', (workId) => tmdbService.getDetails(Number(workId)));
 register('tv', (workId) => tmdbService.getTvDetails(Number(workId)));
+register('anime', (workId) => animeProvider.getDetails(Number(workId)));

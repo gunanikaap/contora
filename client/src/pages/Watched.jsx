@@ -4,8 +4,7 @@ import { worksApi } from '../api/works.js';
 import RatingStars from '../components/RatingStars.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
-
-const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
+import { resolvePosterSrc } from '../utils/image.js';
 
 function entryId(doc) {
   return doc?.workId ?? (doc?.movieId != null ? String(doc.movieId) : undefined);
@@ -21,7 +20,10 @@ function entryKey(entry) {
 
 function detailsPath(entry) {
   const id = entryId(entry);
-  return entryWorkType(entry) === 'tv' ? `/tv/${id}` : `/movies/${id}`;
+  const wt = entryWorkType(entry);
+  if (wt === 'anime') return `/anime/${id}`;
+  if (wt === 'tv') return `/tv/${id}`;
+  return `/movies/${id}`;
 }
 
 export default function Watched() {
@@ -103,7 +105,7 @@ export default function Watched() {
 
         {!loading && !error && entries.length > 0 && visible.length === 0 && (
           <p className="text-gray-500 text-center py-16">
-            No watched {filter === 'tv' ? 'TV shows' : 'movies'} yet.
+            No watched {filter === 'anime' ? 'anime' : filter === 'tv' ? 'TV shows' : 'movies'} yet.
           </p>
         )}
 
@@ -112,12 +114,13 @@ export default function Watched() {
             {visible.map((entry) => {
               const wt = entryWorkType(entry);
               const rating = ratingsMap[entryKey(entry)];
+              const posterSrc = resolvePosterSrc(entry.movieSnapshot?.posterPath);
               return (
                 <div key={entry._id} className="bg-gray-900 rounded-lg overflow-hidden">
                   <Link to={detailsPath(entry)} className="block relative">
-                    {entry.movieSnapshot?.posterPath ? (
+                    {posterSrc ? (
                       <img
-                        src={`${IMG_BASE}${entry.movieSnapshot.posterPath}`}
+                        src={posterSrc}
                         alt={entry.movieSnapshot.title}
                         className="w-full aspect-[2/3] object-cover hover:opacity-90 transition-opacity"
                         loading="lazy"
@@ -128,7 +131,7 @@ export default function Watched() {
                       </div>
                     )}
                     <span className="absolute top-2 right-2 bg-neutral-800/80 text-neutral-300 text-xs font-medium px-1.5 py-0.5 rounded">
-                      {wt === 'tv' ? 'TV' : 'Movie'}
+                      {wt === 'anime' ? 'Anime' : wt === 'tv' ? 'TV' : 'Movie'}
                     </span>
                   </Link>
                   <div className="p-3 space-y-2">

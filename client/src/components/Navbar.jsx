@@ -17,6 +17,9 @@ export default function Navbar() {
         <Link to="/tv" className="text-gray-300 hover:text-white transition-colors">
           TV
         </Link>
+        <Link to="/anime" className="text-gray-300 hover:text-white transition-colors">
+          Anime
+        </Link>
         {user ? (
           <>
             <Link to="/watchlist" className="text-gray-300 hover:text-white transition-colors">

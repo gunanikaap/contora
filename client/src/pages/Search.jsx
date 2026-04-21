@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { moviesApi } from '../api/movies.js';
 import { tvApi } from '../api/tv.js';
+import { animeApi } from '../api/anime.js';
 import MovieGrid from '../components/MovieGrid.jsx';
 
 export default function Search() {
@@ -9,6 +10,7 @@ export default function Search() {
   const [selectedGenre, setSelectedGenre] = useState('');
   const [movies, setMovies] = useState([]);
   const [tvShows, setTvShows] = useState([]);
+  const [animeShows, setAnimeShows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [searched, setSearched] = useState(false);
@@ -22,6 +24,7 @@ export default function Search() {
     if (selectedGenre) {
       setQuery('');
       setTvShows([]);
+      setAnimeShows([]);
       setError(null);
       setLoading(true);
       setSearched(true);
@@ -43,6 +46,7 @@ export default function Search() {
     if (val.trim().length < 2) {
       setMovies([]);
       setTvShows([]);
+      setAnimeShows([]);
       setSearched(false);
       return;
     }
@@ -51,10 +55,15 @@ export default function Search() {
       setError(null);
       setLoading(true);
       setSearched(true);
-      Promise.all([moviesApi.search(val.trim()), tvApi.search(val.trim())])
-        .then(([movieRes, tvRes]) => {
+      Promise.all([
+        moviesApi.search(val.trim()),
+        tvApi.search(val.trim()),
+        animeApi.search(val.trim()),
+      ])
+        .then(([movieRes, tvRes, animeRes]) => {
           setMovies(movieRes.data.results ?? []);
           setTvShows(tvRes.data.results ?? []);
+          setAnimeShows(animeRes.data.data ?? []);
         })
         .catch((err) => setError(err.response?.data?.error ?? err.message))
         .finally(() => setLoading(false));
@@ -63,6 +72,7 @@ export default function Search() {
 
   const hasMovies = movies.length > 0;
   const hasTv = tvShows.length > 0;
+  const hasAnime = animeShows.length > 0;
   const byGenre = Boolean(selectedGenre);
 
   return (
@@ -75,7 +85,7 @@ export default function Search() {
             type="text"
             value={query}
             onChange={handleQueryChange}
-            placeholder="Search movies and TV..."
+            placeholder="Search movies, TV, and anime..."
             className="flex-1 bg-gray-800 border border-gray-700 rounded px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500"
           />
 
@@ -101,7 +111,7 @@ export default function Search() {
 
         {error && <p className="text-red-400 text-center py-8">{error}</p>}
 
-        {!loading && !error && searched && !hasMovies && !hasTv && (
+        {!loading && !error && searched && !hasMovies && !hasTv && !hasAnime && (
           <p className="text-gray-500 text-center py-16">No results found.</p>
         )}
 
@@ -116,6 +126,13 @@ export default function Search() {
           <div className="space-y-4">
             <h2 className="text-xl font-semibold text-gray-200">TV</h2>
             <MovieGrid movies={tvShows} workType="tv" />
+          </div>
+        )}
+
+        {!loading && !error && searched && !byGenre && hasAnime && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-semibold text-gray-200">Anime</h2>
+            <MovieGrid movies={animeShows} workType="anime" />
           </div>
         )}
 

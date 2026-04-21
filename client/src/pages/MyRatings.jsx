@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom';
 import { worksApi } from '../api/works.js';
 import RatingStars from '../components/RatingStars.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
-
-const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
+import { resolvePosterSrc } from '../utils/image.js';
 
 function ratingId(r) {
   return r?.workId ?? (r?.movieId != null ? String(r.movieId) : undefined);
@@ -20,7 +19,10 @@ function ratingKey(r) {
 
 function detailsPath(r) {
   const id = ratingId(r);
-  return ratingWorkType(r) === 'tv' ? `/tv/${id}` : `/movies/${id}`;
+  const wt = ratingWorkType(r);
+  if (wt === 'anime') return `/anime/${id}`;
+  if (wt === 'tv') return `/tv/${id}`;
+  return `/movies/${id}`;
 }
 
 export default function MyRatings() {
@@ -73,7 +75,7 @@ export default function MyRatings() {
 
         {!loading && !error && ratings.length > 0 && visible.length === 0 && (
           <p className="text-gray-500 text-center py-16">
-            No {filter === 'tv' ? 'TV shows' : 'movies'} rated yet.
+            You haven't rated any {filter === 'anime' ? 'anime' : filter === 'tv' ? 'TV shows' : 'movies'} yet.
           </p>
         )}
 
@@ -81,12 +83,13 @@ export default function MyRatings() {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
             {visible.map((r) => {
               const wt = ratingWorkType(r);
+              const posterSrc = resolvePosterSrc(r.movieSnapshot?.posterPath);
               return (
                 <div key={r._id} className="bg-gray-900 rounded-lg overflow-hidden">
                   <Link to={detailsPath(r)} className="block relative">
-                    {r.movieSnapshot?.posterPath ? (
+                    {posterSrc ? (
                       <img
-                        src={`${IMG_BASE}${r.movieSnapshot.posterPath}`}
+                        src={posterSrc}
                         alt={r.movieSnapshot.title}
                         className="w-full aspect-[2/3] object-cover hover:opacity-90 transition-opacity"
                         loading="lazy"
@@ -97,7 +100,7 @@ export default function MyRatings() {
                       </div>
                     )}
                     <span className="absolute top-2 right-2 bg-neutral-800/80 text-neutral-300 text-xs font-medium px-1.5 py-0.5 rounded">
-                      {wt === 'tv' ? 'TV' : 'Movie'}
+                      {wt === 'anime' ? 'Anime' : wt === 'tv' ? 'TV' : 'Movie'}
                     </span>
                   </Link>
                   <div className="p-3 space-y-2">

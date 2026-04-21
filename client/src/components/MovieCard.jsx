@@ -3,20 +3,27 @@ import { Link } from 'react-router-dom';
 const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
 export default function MovieCard({ movie, workType = 'movie' }) {
-  const title = movie.title ?? movie.name ?? '';
-  const dateStr = movie.release_date ?? movie.first_air_date;
+  const title = movie.title ?? movie.name ?? movie.title_english ?? '';
+  const dateStr = movie.release_date ?? movie.first_air_date ?? movie.aired?.from;
   const year = dateStr?.slice(0, 4) ?? '—';
   const rating = movie.vote_average ? movie.vote_average.toFixed(1) : 'N/A';
-  const to = workType === 'tv' ? `/tv/${movie.id}` : `/movies/${movie.id}`;
+  const to =
+    workType === 'anime'
+      ? `/anime/${movie.id}`
+      : workType === 'tv'
+        ? `/tv/${movie.id}`
+        : `/movies/${movie.id}`;
+  const posterSrc = movie.poster_url
+    ?? (movie.poster_path ? `${IMG_BASE}${movie.poster_path}` : null);
 
   return (
     <Link
       to={to}
       className="group block bg-gray-900 rounded-lg overflow-hidden hover:ring-2 hover:ring-indigo-500 transition-all"
     >
-      {movie.poster_path ? (
+      {posterSrc ? (
         <img
-          src={`${IMG_BASE}${movie.poster_path}`}
+          src={posterSrc}
           alt={title}
           className="w-full aspect-[2/3] object-cover group-hover:opacity-90 transition-opacity"
           loading="lazy"
