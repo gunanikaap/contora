@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { moviesApi } from '../api/movies.js';
+import { tvApi } from '../api/tv.js';
 import MovieGrid from '../components/MovieGrid.jsx';
 
 export default function Search() {
@@ -7,6 +8,7 @@ export default function Search() {
   const [genres, setGenres] = useState([]);
   const [selectedGenre, setSelectedGenre] = useState('');
   const [movies, setMovies] = useState([]);
+  const [tvShows, setTvShows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [searched, setSearched] = useState(false);
@@ -19,6 +21,7 @@ export default function Search() {
   useEffect(() => {
     if (selectedGenre) {
       setQuery('');
+      setTvShows([]);
       setError(null);
       setLoading(true);
       setSearched(true);
@@ -39,6 +42,7 @@ export default function Search() {
 
     if (val.trim().length < 2) {
       setMovies([]);
+      setTvShows([]);
       setSearched(false);
       return;
     }
@@ -47,13 +51,19 @@ export default function Search() {
       setError(null);
       setLoading(true);
       setSearched(true);
-      moviesApi
-        .search(val.trim())
-        .then((res) => setMovies(res.data.results ?? []))
+      Promise.all([moviesApi.search(val.trim()), tvApi.search(val.trim())])
+        .then(([movieRes, tvRes]) => {
+          setMovies(movieRes.data.results ?? []);
+          setTvShows(tvRes.data.results ?? []);
+        })
         .catch((err) => setError(err.response?.data?.error ?? err.message))
         .finally(() => setLoading(false));
     }, 400);
   }
+
+  const hasMovies = movies.length > 0;
+  const hasTv = tvShows.length > 0;
+  const byGenre = Boolean(selectedGenre);
 
   return (
     <div className="bg-gray-950 min-h-screen text-gray-100">
@@ -65,7 +75,7 @@ export default function Search() {
             type="text"
             value={query}
             onChange={handleQueryChange}
-            placeholder="Search movies..."
+            placeholder="Search movies and TV..."
             className="flex-1 bg-gray-800 border border-gray-700 rounded px-4 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500"
           />
 
@@ -74,7 +84,7 @@ export default function Search() {
             onChange={(e) => setSelectedGenre(e.target.value)}
             className="bg-gray-800 border border-gray-700 rounded px-4 py-2 text-gray-200 focus:outline-none focus:border-indigo-500"
           >
-            <option value="">All genres</option>
+            <option value="">All movie genres</option>
             {genres.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
@@ -91,7 +101,23 @@ export default function Search() {
 
         {error && <p className="text-red-400 text-center py-8">{error}</p>}
 
-        {!loading && !error && searched && <MovieGrid movies={movies} />}
+        {!loading && !error && searched && !hasMovies && !hasTv && (
+          <p className="text-gray-500 text-center py-16">No results found.</p>
+        )}
+
+        {!loading && !error && searched && hasMovies && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-semibold text-gray-200">Movies</h2>
+            <MovieGrid movies={movies} workType="movie" />
+          </div>
+        )}
+
+        {!loading && !error && searched && !byGenre && hasTv && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-semibold text-gray-200">TV</h2>
+            <MovieGrid movies={tvShows} workType="tv" />
+          </div>
+        )}
 
         {!loading && !error && !searched && (
           <p className="text-gray-500 text-center py-16">
