@@ -1,14 +1,31 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { moviesApi } from '../api/movies.js';
+import { ratingsApi } from '../api/ratings.js';
+import { watchedApi } from '../api/watched.js';
+import { useAuth } from '../hooks/useAuth.js';
+import RatingStars from '../components/RatingStars.jsx';
+import WatchlistButton from '../components/WatchlistButton.jsx';
+import WatchedButton from '../components/WatchedButton.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import WatchProviders from '../components/WatchProviders.jsx';
+import { pickCertification, isAdultRating } from '../utils/certification.js';
 
 const IMG_BASE = 'https://image.tmdb.org/t/p/';
 
 export default function MovieDetails() {
   const { movieId } = useParams();
+  const { user } = useAuth();
   const [movie, setMovie] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [ratingInfo, setRatingInfo] = useState({ average: null, count: 0, myRating: null });
+  const [isWatched, setIsWatched] = useState(false);
+  const [watchedLoading, setWatchedLoading] = useState(true);
+  const [watchedBusy, setWatchedBusy] = useState(false);
+  const [watchlistBust, setWatchlistBust] = useState(0);
+  const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
+  const [region, setRegion] = useState(() => localStorage.getItem('cineverse_region') || 'IN');
 
   useEffect(() => {
     setLoading(true);
@@ -17,7 +34,78 @@ export default function MovieDetails() {
       .then((res) => setMovie(res.data))
       .catch((err) => setError(err.response?.data?.error ?? err.message))
       .finally(() => setLoading(false));
+    ratingsApi
+      .getMovieRating(movieId)
+      .then((res) => setRatingInfo(res.data))
+      .catch(() => {});
   }, [movieId]);
+
+  useEffect(() => {
+    if (!user) {
+      setWatchedLoading(false);
+      return;
+    }
+    watchedApi
+      .contains(movieId)
+      .then((res) => setIsWatched(res.data.isWatched))
+      .catch(() => {})
+      .finally(() => setWatchedLoading(false));
+  }, [movieId, user]);
+
+  async function handleRate(value) {
+    if (!movie) return;
+    const movieSnapshot = {
+      title: movie.title,
+      posterPath: movie.poster_path,
+      releaseDate: movie.release_date,
+    };
+    await ratingsApi.rate({ movieId: Number(movieId), value, movieSnapshot });
+    setRatingInfo((prev) => ({ ...prev, myRating: value }));
+    setIsWatched(true);
+    setWatchlistBust((prev) => prev + 1);
+  }
+
+  function handleToggleWatched() {
+    if (!movie) return;
+    if (isWatched) {
+      setShowRemoveConfirm(true);
+    } else {
+      doMarkWatched();
+    }
+  }
+
+  async function doMarkWatched() {
+    setWatchedBusy(true);
+    try {
+      const movieSnapshot = {
+        title: movie.title,
+        posterPath: movie.poster_path,
+        releaseDate: movie.release_date,
+      };
+      await watchedApi.add({ movieId: Number(movieId), movieSnapshot });
+      setIsWatched(true);
+      setWatchlistBust((prev) => prev + 1);
+    } finally {
+      setWatchedBusy(false);
+    }
+  }
+
+  async function doRemoveWatched() {
+    setShowRemoveConfirm(false);
+    setWatchedBusy(true);
+    try {
+      await watchedApi.remove(Number(movieId));
+      setIsWatched(false);
+      setRatingInfo((prev) => ({ ...prev, myRating: null }));
+    } finally {
+      setWatchedBusy(false);
+    }
+  }
+
+  function handleRegionChange(code) {
+    setRegion(code);
+    localStorage.setItem('cineverse_region', code);
+  }
 
   if (loading) {
     return (
@@ -45,6 +133,9 @@ export default function MovieDetails() {
   const runtime = movie.runtime
     ? `${Math.floor(movie.runtime / 60)}h ${movie.runtime % 60}m`
     : null;
+
+  const certification = pickCertification(movie.releaseDates ?? [], region);
+  const isAdult = certification ? isAdultRating(certification, region) : false;
 
   return (
     <div className="bg-gray-950 min-h-screen text-gray-100">
@@ -83,12 +174,23 @@ export default function MovieDetails() {
               )}
             </div>
 
-            <div className="flex flex-wrap gap-3 text-sm text-gray-300">
+            <div className="flex flex-wrap gap-3 text-sm text-gray-300 items-center">
               {movie.release_date && <span>{movie.release_date.slice(0, 4)}</span>}
               {runtime && <span>· {runtime}</span>}
+              {certification && (
+                <span className="flex items-center gap-1.5">
+                  ·
+                  <span
+                    title={`Rated in ${region}`}
+                    className="border border-gray-700 bg-gray-800 text-gray-400 text-xs px-1.5 py-0.5 rounded"
+                  >
+                    {isAdult ? '🔞 ' : ''}{certification}
+                  </span>
+                </span>
+              )}
               {movie.vote_average > 0 && (
                 <span className="flex items-center gap-1">
-                  · <span className="text-yellow-400">★</span>
+                  · TMDB <span className="text-yellow-400">★</span>
                   {movie.vote_average.toFixed(1)}
                 </span>
               )}
@@ -108,6 +210,69 @@ export default function MovieDetails() {
               <p className="text-gray-300 leading-relaxed max-w-2xl">{movie.overview}</p>
             )}
           </div>
+        </div>
+
+        <WatchProviders providers={movie.watchProviders} movieTitle={movie.title} region={region} onRegionChange={handleRegionChange} />
+
+        {/* Ratings + Watchlist */}
+        <div className="mt-8 bg-gray-900 border border-gray-800 rounded-lg p-5 space-y-4 max-w-xl">
+          <div className="space-y-2 text-sm">
+            <div className="flex items-center gap-2">
+              <span className="text-gray-400 w-24 shrink-0">TMDB</span>
+              {movie.vote_average > 0 ? (
+                <span className="flex items-center gap-1.5 text-gray-200">
+                  <span className="text-yellow-400">★</span>
+                  {movie.vote_average.toFixed(1)}
+                  {movie.vote_count > 0 && (
+                    <span className="text-gray-500">({movie.vote_count.toLocaleString()} votes)</span>
+                  )}
+                </span>
+              ) : (
+                <span className="text-gray-500">No rating</span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-gray-400 w-36 shrink-0">CineVerse Community</span>
+              {movie.cineVerseRating != null ? (
+                <span className="flex items-center gap-1.5 text-gray-200">
+                  <span className="text-yellow-400">★</span>
+                  {movie.cineVerseRating.toFixed(1)}
+                  <span className="text-gray-500">
+                    ({movie.cineVerseRatingCount.toLocaleString()} rating{movie.cineVerseRatingCount !== 1 ? 's' : ''})
+                  </span>
+                </span>
+              ) : (
+                <span className="text-gray-500">— No ratings yet</span>
+              )}
+            </div>
+          </div>
+
+          {user && (
+            <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-gray-800">
+              <div className="space-y-1">
+                <p className="text-xs text-gray-500">Your rating</p>
+                <RatingStars value={ratingInfo.myRating} onRate={handleRate} size="lg" />
+              </div>
+              <div className="pt-4 flex flex-wrap gap-2">
+                <WatchlistButton
+                  key={watchlistBust}
+                  movieId={Number(movieId)}
+                  movieSnapshot={{
+                    title: movie.title,
+                    posterPath: movie.poster_path,
+                    releaseDate: movie.release_date,
+                  }}
+                />
+                {!watchedLoading && (
+                  <WatchedButton
+                    isWatched={isWatched}
+                    busy={watchedBusy}
+                    onClick={handleToggleWatched}
+                  />
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Trailer */}
@@ -153,6 +318,19 @@ export default function MovieDetails() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={showRemoveConfirm}
+        title="Remove from Watched?"
+        message={
+          ratingInfo.myRating
+            ? `This will also remove your ${ratingInfo.myRating}-star rating for this movie.`
+            : null
+        }
+        confirmLabel="Remove"
+        onConfirm={doRemoveWatched}
+        onCancel={() => setShowRemoveConfirm(false)}
+      />
     </div>
   );
 }

@@ -37,11 +37,33 @@ class TmdbService {
     return this._get(`/movie/${movieId}`, { append_to_response: 'videos,credits' });
   }
 
+  async getWatchProviders(movieId) {
+    const data = await this._get(`/movie/${movieId}/watch/providers`);
+    return data.results ?? {};
+  }
+
   async getGenres() {
     if (this._genreCache) return this._genreCache;
     const data = await this._get('/genre/movie/list');
     this._genreCache = data;
     return data;
+  }
+
+  getMovieGenres(movieId) {
+    return this._get(`/movie/${movieId}`);
+  }
+
+  getReleaseDates(movieId) {
+    return this._get(`/movie/${movieId}/release_dates`);
+  }
+
+  discoverByGenres({ genreIds, page = 1, minVoteCount = 100 }) {
+    return this._get('/discover/movie', {
+      with_genres: genreIds.join(','),
+      sort_by: 'popularity.desc',
+      'vote_count.gte': minVoteCount,
+      page,
+    });
   }
 }
 

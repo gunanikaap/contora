@@ -5,6 +5,10 @@ import express from 'express';
 import cors from 'cors';
 import authRoutes from './src/routes/authRoutes.js';
 import movieRoutes from './src/routes/movieRoutes.js';
+import ratingRoutes from './src/routes/ratingRoutes.js';
+import watchlistRoutes from './src/routes/watchlistRoutes.js';
+import watchedRoutes from './src/routes/watchedRoutes.js';
+import recommendRoutes from './src/routes/recommendRoutes.js';
 import passport from './src/config/passport.js';
 import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
 
@@ -20,6 +24,10 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/movies', movieRoutes);
+app.use('/api/ratings', ratingRoutes);
+app.use('/api/watchlist', watchlistRoutes);
+app.use('/api/watched', watchedRoutes);
+app.use('/api/recommend', recommendRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

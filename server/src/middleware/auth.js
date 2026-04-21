@@ -23,6 +23,20 @@ export async function requireAuth(req, res, next) {
   }
 }
 
+export async function optionalAuth(req, _res, next) {
+  try {
+    const header = req.headers.authorization;
+    if (header?.startsWith('Bearer ')) {
+      const payload = verifyToken(header.slice(7));
+      const user = await userRepository.findById(payload.id);
+      if (user) req.user = user;
+    }
+  } catch {
+    // invalid token — silently ignore, treat as guest
+  }
+  next();
+}
+
 export function requireRole(role) {
   return (req, res, next) => {
     if (req.user?.role !== role) {

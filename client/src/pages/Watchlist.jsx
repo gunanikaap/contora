@@ -1,0 +1,166 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { watchlistApi } from '../api/watchlist.js';
+import { watchedApi } from '../api/watched.js';
+import { ratingsApi } from '../api/ratings.js';
+import RatingStars from '../components/RatingStars.jsx';
+
+const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
+
+export default function Watchlist() {
+  const [entries, setEntries] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [busyIds, setBusyIds] = useState(new Set());
+  const [promptEntry, setPromptEntry] = useState(null);
+  const [promptRating, setPromptRating] = useState(null);
+  const [modalBusy, setModalBusy] = useState(false);
+
+  useEffect(() => {
+    watchlistApi
+      .getMine()
+      .then((res) => setEntries(res.data.entries ?? []))
+      .catch((err) => setError(err.response?.data?.error ?? err.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  function openPrompt(entry) {
+    setPromptEntry(entry);
+    setPromptRating(null);
+  }
+
+  function closePrompt() {
+    setPromptEntry(null);
+    setPromptRating(null);
+  }
+
+  async function handleSubmitWatched(withRating) {
+    if (!promptEntry) return;
+    const { movieId, movieSnapshot } = promptEntry;
+    setModalBusy(true);
+    try {
+      if (withRating && promptRating) {
+        // Rating creation auto-upserts Watched and removes Watchlist (backend contract)
+        await ratingsApi.rate({ movieId, value: promptRating, movieSnapshot });
+      } else {
+        // Just mark as watched — backend removes the Watchlist entry
+        await watchedApi.add({ movieId, movieSnapshot });
+      }
+      closePrompt();
+      setEntries((prev) => prev.filter((e) => e.movieId !== movieId));
+    } finally {
+      setModalBusy(false);
+    }
+  }
+
+  async function handleRemoveFromWatchlist(movieId) {
+    setBusyIds((prev) => new Set([...prev, movieId]));
+    try {
+      await watchlistApi.remove(movieId);
+      setEntries((prev) => prev.filter((e) => e.movieId !== movieId));
+    } finally {
+      setBusyIds((prev) => {
+        const next = new Set(prev);
+        next.delete(movieId);
+        return next;
+      });
+    }
+  }
+
+  return (
+    <div className="bg-gray-950 min-h-screen text-gray-100">
+      <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-6">
+        <h1 className="text-2xl font-bold">My Watchlist</h1>
+
+        {loading && (
+          <div className="flex justify-center py-16">
+            <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+          </div>
+        )}
+
+        {error && <p className="text-red-400 text-center py-8">{error}</p>}
+
+        {!loading && !error && entries.length === 0 && (
+          <p className="text-gray-500 text-center py-16">
+            Your watchlist is empty. Browse movies to add some.
+          </p>
+        )}
+
+        {!loading && !error && entries.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+            {entries.map((entry) => {
+              const busy = busyIds.has(entry.movieId);
+              return (
+                <div key={entry._id} className="bg-gray-900 rounded-lg overflow-hidden">
+                  <Link to={`/movies/${entry.movieId}`}>
+                    {entry.movieSnapshot?.posterPath ? (
+                      <img
+                        src={`${IMG_BASE}${entry.movieSnapshot.posterPath}`}
+                        alt={entry.movieSnapshot.title}
+                        className="w-full aspect-[2/3] object-cover hover:opacity-90 transition-opacity"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="w-full aspect-[2/3] bg-gray-800 flex items-center justify-center text-gray-600 text-sm">
+                        No poster
+                      </div>
+                    )}
+                  </Link>
+                  <div className="p-3 space-y-2">
+                    <p className="text-white text-sm font-medium leading-tight line-clamp-2">
+                      {entry.movieSnapshot?.title ?? 'Unknown'}
+                    </p>
+                    <button
+                      onClick={() => openPrompt(entry)}
+                      disabled={busy}
+                      className="w-full text-xs bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white px-2 py-1.5 rounded transition-colors"
+                    >
+                      ✓ Mark as Watched
+                    </button>
+                    <button
+                      onClick={() => handleRemoveFromWatchlist(entry.movieId)}
+                      disabled={busy}
+                      className="text-xs text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
+                    >
+                      Remove from Watchlist
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Mark as Watched modal */}
+      {promptEntry && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+          <div className="bg-gray-900 border border-gray-700 rounded-lg p-6 max-w-sm w-full space-y-4">
+            <p className="text-white font-medium">Mark as watched</p>
+            <p className="text-gray-400 text-sm">
+              Would you like to rate{' '}
+              <span className="text-white">{promptEntry.movieSnapshot?.title}</span>?
+            </p>
+            <RatingStars value={promptRating} onRate={setPromptRating} size="lg" />
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                onClick={() => handleSubmitWatched(true)}
+                disabled={!promptRating || modalBusy}
+                className="w-full bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white text-sm font-medium py-2 rounded transition-colors"
+              >
+                Submit rating & mark watched
+              </button>
+              <button
+                onClick={() => handleSubmitWatched(false)}
+                disabled={modalBusy}
+                className="w-full bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-gray-200 text-sm font-medium py-2 rounded transition-colors"
+              >
+                Skip — just mark watched
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

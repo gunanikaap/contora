@@ -16,14 +16,23 @@ export default function Navbar() {
         </Link>
         {user ? (
           <>
-            <span className="text-gray-300">
+            <Link to="/watchlist" className="text-gray-300 hover:text-white transition-colors">
+              Watchlist
+            </Link>
+            <Link to="/watched" className="text-gray-300 hover:text-white transition-colors">
+              Watched
+            </Link>
+            <Link to="/surprise" className="text-gray-300 hover:text-white transition-colors">
+              Surprise Me
+            </Link>
+            <Link to="/my-ratings" className="text-gray-300 hover:text-white transition-colors">
+              My Ratings
+            </Link>
+            <Link to="/profile" className="flex items-center gap-2 text-gray-300 hover:text-white transition-colors">
               {user.avatar && (
-                <img src={user.avatar} alt={user.username} className="w-6 h-6 rounded-full inline mr-2" />
+                <img src={user.avatar} alt={user.username} className="w-6 h-6 rounded-full" />
               )}
               {user.username}
-            </span>
-            <Link to="/profile" className="text-gray-300 hover:text-white transition-colors">
-              Profile
             </Link>
             {user.role === 'admin' && (
               <Link to="/admin" className="text-indigo-400 hover:text-indigo-300 transition-colors font-medium">

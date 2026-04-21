@@ -1,4 +1,5 @@
 import tmdbService from '../services/tmdbService.js';
+import ratingRepository from '../repositories/ratingRepository.js';
 
 export async function getTrending(req, res, next) {
   try {
@@ -33,8 +34,19 @@ export async function filterByGenre(req, res, next) {
 export async function getMovieDetails(req, res, next) {
   try {
     const { movieId } = req.params;
-    const data = await tmdbService.getDetails(movieId);
-    res.json(data);
+    const [data, watchProviders, { average, count }, releaseDatesData] = await Promise.all([
+      tmdbService.getDetails(movieId),
+      tmdbService.getWatchProviders(movieId).catch(() => ({})),
+      ratingRepository.getAverage(Number(movieId)),
+      tmdbService.getReleaseDates(movieId).catch(() => ({ results: [] })),
+    ]);
+    res.json({
+      ...data,
+      cineVerseRating: average !== null ? Math.round(average * 10) / 10 : null,
+      cineVerseRatingCount: count,
+      watchProviders,
+      releaseDates: releaseDatesData.results ?? [],
+    });
   } catch (err) {
     next(err);
   }
