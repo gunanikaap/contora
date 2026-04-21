@@ -4,6 +4,7 @@ import { worksApi } from '../api/works.js';
 import RatingStars from '../components/RatingStars.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
+import { consumeLabel } from '../utils/consumeLabel.js';
 
 function entryId(entry) {
   return entry?.workId ?? (entry?.movieId != null ? String(entry.movieId) : undefined);
@@ -20,6 +21,7 @@ function entryKey(entry) {
 function detailsPath(entry) {
   const id = entryId(entry);
   const wt = entryWorkType(entry);
+  if (wt === 'book') return `/books/${id}`;
   if (wt === 'anime') return `/anime/${id}`;
   if (wt === 'tv') return `/tv/${id}`;
   return `/movies/${id}`;
@@ -95,6 +97,13 @@ export default function Watchlist() {
     ? entries
     : entries.filter((e) => entryWorkType(e) === filter);
 
+  // addLabel = "Mark as Read" | "Mark as Watched"; modalVerb strips the
+  // "as " so button copy reads "mark read" / "mark watched" (lowercase mid-sentence).
+  const modalAddLabel = promptEntry
+    ? consumeLabel(entryWorkType(promptEntry)).addLabel
+    : '';
+  const modalVerb = modalAddLabel.toLowerCase().replace('as ', '');
+
   return (
     <div className="bg-gray-950 min-h-screen text-gray-100">
       <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-6">
@@ -121,7 +130,7 @@ export default function Watchlist() {
 
         {!loading && !error && entries.length > 0 && visible.length === 0 && (
           <p className="text-gray-500 text-center py-16">
-            No {filter === 'anime' ? 'anime' : filter === 'tv' ? 'TV shows' : 'movies'} in your watchlist.
+            No {filter === 'book' ? 'books' : filter === 'anime' ? 'anime' : filter === 'tv' ? 'TV shows' : 'movies'} in your watchlist.
           </p>
         )}
 
@@ -148,7 +157,7 @@ export default function Watchlist() {
                       </div>
                     )}
                     <span className="absolute top-2 right-2 bg-neutral-800/80 text-neutral-300 text-xs font-medium px-1.5 py-0.5 rounded">
-                      {wt === 'anime' ? 'Anime' : wt === 'tv' ? 'TV' : 'Movie'}
+                      {wt === 'book' ? 'Book' : wt === 'anime' ? 'Anime' : wt === 'tv' ? 'TV' : 'Movie'}
                     </span>
                   </Link>
                   <div className="p-3 space-y-2">
@@ -160,7 +169,7 @@ export default function Watchlist() {
                       disabled={busy}
                       className="w-full text-xs bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white px-2 py-1.5 rounded transition-colors"
                     >
-                      ✓ Mark as Watched
+                      ✓ {consumeLabel(wt).addLabel}
                     </button>
                     <button
                       onClick={() => handleRemove(entry)}
@@ -181,7 +190,7 @@ export default function Watchlist() {
       {promptEntry && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
           <div className="bg-gray-900 border border-gray-700 rounded-lg p-6 max-w-sm w-full space-y-4">
-            <p className="text-white font-medium">Mark as watched</p>
+            <p className="text-white font-medium">{modalAddLabel}</p>
             <p className="text-gray-400 text-sm">
               Would you like to rate{' '}
               <span className="text-white">{promptEntry.movieSnapshot?.title}</span>?
@@ -193,14 +202,14 @@ export default function Watchlist() {
                 disabled={!promptRating || modalBusy}
                 className="w-full bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white text-sm font-medium py-2 rounded transition-colors"
               >
-                Submit rating & mark watched
+                Submit rating & {modalVerb}
               </button>
               <button
                 onClick={() => handleSubmitWatched(false)}
                 disabled={modalBusy}
                 className="w-full bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-gray-200 text-sm font-medium py-2 rounded transition-colors"
               >
-                Skip — just mark watched
+                Skip — just {modalVerb}
               </button>
             </div>
           </div>

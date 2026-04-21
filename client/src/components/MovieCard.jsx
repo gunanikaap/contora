@@ -8,11 +8,13 @@ export default function MovieCard({ movie, workType = 'movie' }) {
   const year = dateStr?.slice(0, 4) ?? '—';
   const rating = movie.vote_average ? movie.vote_average.toFixed(1) : 'N/A';
   const to =
-    workType === 'anime'
-      ? `/anime/${movie.id}`
-      : workType === 'tv'
-        ? `/tv/${movie.id}`
-        : `/movies/${movie.id}`;
+    workType === 'book'
+      ? `/books/${movie.id}`
+      : workType === 'anime'
+        ? `/anime/${movie.id}`
+        : workType === 'tv'
+          ? `/tv/${movie.id}`
+          : `/movies/${movie.id}`;
   const posterSrc = movie.poster_url
     ?? (movie.poster_path ? `${IMG_BASE}${movie.poster_path}` : null);
 

@@ -20,6 +20,7 @@ function ratingKey(r) {
 function detailsPath(r) {
   const id = ratingId(r);
   const wt = ratingWorkType(r);
+  if (wt === 'book') return `/books/${id}`;
   if (wt === 'anime') return `/anime/${id}`;
   if (wt === 'tv') return `/tv/${id}`;
   return `/movies/${id}`;
@@ -75,7 +76,7 @@ export default function MyRatings() {
 
         {!loading && !error && ratings.length > 0 && visible.length === 0 && (
           <p className="text-gray-500 text-center py-16">
-            You haven't rated any {filter === 'anime' ? 'anime' : filter === 'tv' ? 'TV shows' : 'movies'} yet.
+            You haven't rated any {filter === 'book' ? 'books' : filter === 'anime' ? 'anime' : filter === 'tv' ? 'TV shows' : 'movies'} yet.
           </p>
         )}
 
@@ -100,7 +101,7 @@ export default function MyRatings() {
                       </div>
                     )}
                     <span className="absolute top-2 right-2 bg-neutral-800/80 text-neutral-300 text-xs font-medium px-1.5 py-0.5 rounded">
-                      {wt === 'anime' ? 'Anime' : wt === 'tv' ? 'TV' : 'Movie'}
+                      {wt === 'book' ? 'Book' : wt === 'anime' ? 'Anime' : wt === 'tv' ? 'TV' : 'Movie'}
                     </span>
                   </Link>
                   <div className="p-3 space-y-2">

@@ -3,6 +3,7 @@ const FILTERS = [
   { key: 'movie', label: 'Movies' },
   { key: 'tv', label: 'TV' },
   { key: 'anime', label: 'Anime' },
+  { key: 'book', label: 'Books' },
 ];
 
 export default function TypeFilter({ value, onChange }) {

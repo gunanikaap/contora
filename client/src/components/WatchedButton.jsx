@@ -1,4 +1,10 @@
-export default function WatchedButton({ isWatched, busy, onClick }) {
+export default function WatchedButton({
+  isWatched,
+  busy,
+  onClick,
+  addLabel = 'Mark as Watched',
+  addedLabel = '✓ Watched',
+}) {
   return (
     <button
       onClick={onClick}
@@ -9,7 +15,7 @@ export default function WatchedButton({ isWatched, busy, onClick }) {
           : 'bg-gray-700 hover:bg-gray-600 text-gray-200'
       }`}
     >
-      {isWatched ? '✓ Watched' : 'Mark as Watched'}
+      {isWatched ? addedLabel : addLabel}
     </button>
   );
 }

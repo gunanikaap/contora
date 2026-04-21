@@ -13,6 +13,8 @@ import TVDetails from './pages/TVDetails.jsx';
 import TVHome from './pages/TVHome.jsx';
 import AnimeHome from './pages/AnimeHome.jsx';
 import AnimeDetails from './pages/AnimeDetails.jsx';
+import BooksHome from './pages/BooksHome.jsx';
+import BookDetails from './pages/BookDetails.jsx';
 import Watchlist from './pages/Watchlist.jsx';
 import Watched from './pages/Watched.jsx';
 import MyRatings from './pages/MyRatings.jsx';
@@ -42,6 +44,8 @@ export default function App() {
           <Route path="/tv/:tvId" element={<TVDetails />} />
           <Route path="/anime" element={<AnimeHome />} />
           <Route path="/anime/:animeId" element={<AnimeDetails />} />
+          <Route path="/books" element={<BooksHome />} />
+          <Route path="/books/:volumeId" element={<BookDetails />} />
           <Route
             path="/watchlist"
             element={<ProtectedRoute><Watchlist /></ProtectedRoute>}
