@@ -1,37 +1,63 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ratingsApi } from '../api/ratings.js';
+import { worksApi } from '../api/works.js';
 import RatingStars from '../components/RatingStars.jsx';
+import TypeFilter from '../components/TypeFilter.jsx';
 
 const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
-// New Rating docs expose workId (String). Legacy docs had movieId (Number).
 function ratingId(r) {
   return r?.workId ?? (r?.movieId != null ? String(r.movieId) : undefined);
 }
 
+function ratingWorkType(r) {
+  return r?.workType ?? 'movie';
+}
+
+function ratingKey(r) {
+  return `${ratingWorkType(r)}:${ratingId(r)}`;
+}
+
+function detailsPath(r) {
+  const id = ratingId(r);
+  return ratingWorkType(r) === 'tv' ? `/tv/${id}` : `/movies/${id}`;
+}
+
 export default function MyRatings() {
   const [ratings, setRatings] = useState([]);
+  const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    ratingsApi
-      .getMine()
+    worksApi
+      .getMyRatings()
       .then((res) => setRatings(res.data.ratings ?? []))
       .catch((err) => setError(err.response?.data?.error ?? err.message))
       .finally(() => setLoading(false));
   }, []);
 
-  async function handleUnrate(id) {
-    await ratingsApi.unrate(id);
-    setRatings((prev) => prev.filter((r) => ratingId(r) !== id));
+  async function handleUnrate(r) {
+    const id = ratingId(r);
+    const workType = ratingWorkType(r);
+    const key = ratingKey(r);
+    await worksApi.removeRating({ workType, workId: id });
+    setRatings((prev) => prev.filter((x) => ratingKey(x) !== key));
   }
+
+  const visible = filter === 'all'
+    ? ratings
+    : ratings.filter((r) => ratingWorkType(r) === filter);
 
   return (
     <div className="bg-gray-950 min-h-screen text-gray-100">
       <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-6">
-        <h1 className="text-2xl font-bold">My Ratings</h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-bold">My Ratings</h1>
+          {!loading && !error && ratings.length > 0 && (
+            <TypeFilter value={filter} onChange={setFilter} />
+          )}
+        </div>
 
         {loading && (
           <div className="flex justify-center py-16">
@@ -42,16 +68,22 @@ export default function MyRatings() {
         {error && <p className="text-red-400 text-center py-8">{error}</p>}
 
         {!loading && !error && ratings.length === 0 && (
-          <p className="text-gray-500 text-center py-16">You haven't rated any movies yet.</p>
+          <p className="text-gray-500 text-center py-16">You haven't rated anything yet.</p>
         )}
 
-        {!loading && !error && ratings.length > 0 && (
+        {!loading && !error && ratings.length > 0 && visible.length === 0 && (
+          <p className="text-gray-500 text-center py-16">
+            No {filter === 'tv' ? 'TV shows' : 'movies'} rated yet.
+          </p>
+        )}
+
+        {!loading && !error && visible.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {ratings.map((r) => {
-              const id = ratingId(r);
+            {visible.map((r) => {
+              const wt = ratingWorkType(r);
               return (
                 <div key={r._id} className="bg-gray-900 rounded-lg overflow-hidden">
-                  <Link to={`/movies/${id}`}>
+                  <Link to={detailsPath(r)} className="block relative">
                     {r.movieSnapshot?.posterPath ? (
                       <img
                         src={`${IMG_BASE}${r.movieSnapshot.posterPath}`}
@@ -64,6 +96,9 @@ export default function MyRatings() {
                         No poster
                       </div>
                     )}
+                    <span className="absolute top-2 right-2 bg-neutral-800/80 text-neutral-300 text-xs font-medium px-1.5 py-0.5 rounded">
+                      {wt === 'tv' ? 'TV' : 'Movie'}
+                    </span>
                   </Link>
                   <div className="p-3 space-y-2">
                     <p className="text-white text-sm font-medium leading-tight line-clamp-2">
@@ -71,7 +106,7 @@ export default function MyRatings() {
                     </p>
                     <RatingStars value={r.value} readOnly size="sm" />
                     <button
-                      onClick={() => handleUnrate(id)}
+                      onClick={() => handleUnrate(r)}
                       className="text-xs text-red-400 hover:text-red-300 transition-colors"
                     >
                       Remove rating

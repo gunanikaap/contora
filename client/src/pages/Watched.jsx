@@ -1,32 +1,45 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { watchedApi } from '../api/watched.js';
-import { ratingsApi } from '../api/ratings.js';
+import { worksApi } from '../api/works.js';
 import RatingStars from '../components/RatingStars.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import TypeFilter from '../components/TypeFilter.jsx';
 
 const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
-// New Consumed/Rating docs expose workId (String). Legacy docs had movieId (Number).
 function entryId(doc) {
   return doc?.workId ?? (doc?.movieId != null ? String(doc.movieId) : undefined);
 }
 
+function entryWorkType(entry) {
+  return entry?.workType ?? 'movie';
+}
+
+function entryKey(entry) {
+  return `${entryWorkType(entry)}:${entryId(entry)}`;
+}
+
+function detailsPath(entry) {
+  const id = entryId(entry);
+  return entryWorkType(entry) === 'tv' ? `/tv/${id}` : `/movies/${id}`;
+}
+
 export default function Watched() {
   const [entries, setEntries] = useState([]);
+  const [filter, setFilter] = useState('all');
   const [ratingsMap, setRatingsMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [confirmState, setConfirmState] = useState(null);
 
   useEffect(() => {
-    Promise.all([watchedApi.getMine(), ratingsApi.getMine()])
+    Promise.all([worksApi.getConsumedList(), worksApi.getMyRatings()])
       .then(([watchedRes, ratingsRes]) => {
         setEntries(watchedRes.data.entries ?? []);
         const map = {};
         (ratingsRes.data.ratings ?? []).forEach((r) => {
-          const id = entryId(r);
-          if (id) map[id] = r.value;
+          const key = entryKey(r);
+          if (key) map[key] = r.value;
         });
         setRatingsMap(map);
       })
@@ -34,33 +47,45 @@ export default function Watched() {
       .finally(() => setLoading(false));
   }, []);
 
-  function requestRemove(id) {
-    const rating = ratingsMap[id];
+  function requestRemove(entry) {
+    const key = entryKey(entry);
+    const rating = ratingsMap[key];
     setConfirmState({
-      id,
+      id: entryId(entry),
+      workType: entryWorkType(entry),
+      key,
       message: rating
-        ? `This will also remove your ${rating}-star rating for this movie.`
+        ? `This will also remove your ${rating}-star rating for this title.`
         : null,
     });
   }
 
   async function doRemove() {
     if (!confirmState) return;
-    const { id } = confirmState;
+    const { id, workType, key } = confirmState;
     setConfirmState(null);
-    await watchedApi.remove(id);
-    setEntries((prev) => prev.filter((e) => entryId(e) !== id));
+    await worksApi.removeFromConsumed({ workType, workId: id });
+    setEntries((prev) => prev.filter((e) => entryKey(e) !== key));
     setRatingsMap((prev) => {
       const next = { ...prev };
-      delete next[id];
+      delete next[key];
       return next;
     });
   }
 
+  const visible = filter === 'all'
+    ? entries
+    : entries.filter((e) => entryWorkType(e) === filter);
+
   return (
     <div className="bg-gray-950 min-h-screen text-gray-100">
       <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-6">
-        <h1 className="text-2xl font-bold">Watched</h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-bold">Watched</h1>
+          {!loading && !error && entries.length > 0 && (
+            <TypeFilter value={filter} onChange={setFilter} />
+          )}
+        </div>
 
         {loading && (
           <div className="flex justify-center py-16">
@@ -72,17 +97,24 @@ export default function Watched() {
 
         {!loading && !error && entries.length === 0 && (
           <p className="text-gray-500 text-center py-16">
-            No watched movies yet. Rate a movie or use "Mark as Watched" to add one.
+            Nothing watched yet. Rate something or use "Mark as Watched" to add it.
           </p>
         )}
 
-        {!loading && !error && entries.length > 0 && (
+        {!loading && !error && entries.length > 0 && visible.length === 0 && (
+          <p className="text-gray-500 text-center py-16">
+            No watched {filter === 'tv' ? 'TV shows' : 'movies'} yet.
+          </p>
+        )}
+
+        {!loading && !error && visible.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {entries.map((entry) => {
-              const id = entryId(entry);
+            {visible.map((entry) => {
+              const wt = entryWorkType(entry);
+              const rating = ratingsMap[entryKey(entry)];
               return (
                 <div key={entry._id} className="bg-gray-900 rounded-lg overflow-hidden">
-                  <Link to={`/movies/${id}`}>
+                  <Link to={detailsPath(entry)} className="block relative">
                     {entry.movieSnapshot?.posterPath ? (
                       <img
                         src={`${IMG_BASE}${entry.movieSnapshot.posterPath}`}
@@ -95,18 +127,21 @@ export default function Watched() {
                         No poster
                       </div>
                     )}
+                    <span className="absolute top-2 right-2 bg-neutral-800/80 text-neutral-300 text-xs font-medium px-1.5 py-0.5 rounded">
+                      {wt === 'tv' ? 'TV' : 'Movie'}
+                    </span>
                   </Link>
                   <div className="p-3 space-y-2">
                     <p className="text-white text-sm font-medium leading-tight line-clamp-2">
                       {entry.movieSnapshot?.title ?? 'Unknown'}
                     </p>
-                    {ratingsMap[id] ? (
-                      <RatingStars value={ratingsMap[id]} readOnly size="sm" />
+                    {rating ? (
+                      <RatingStars value={rating} readOnly size="sm" />
                     ) : (
                       <p className="text-xs text-gray-500">Not rated</p>
                     )}
                     <button
-                      onClick={() => requestRemove(id)}
+                      onClick={() => requestRemove(entry)}
                       className="text-xs text-red-400 hover:text-red-300 transition-colors"
                     >
                       Remove from Watched

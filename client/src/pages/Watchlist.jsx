@@ -1,30 +1,41 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { watchlistApi } from '../api/watchlist.js';
-import { watchedApi } from '../api/watched.js';
-import { ratingsApi } from '../api/ratings.js';
+import { worksApi } from '../api/works.js';
 import RatingStars from '../components/RatingStars.jsx';
+import TypeFilter from '../components/TypeFilter.jsx';
 
 const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
-// New SavedForLater docs expose workId (String). Legacy docs had movieId (Number).
-// Prefer workId; fall back to movieId so mixed data during migration still works.
 function entryId(entry) {
   return entry?.workId ?? (entry?.movieId != null ? String(entry.movieId) : undefined);
 }
 
+function entryWorkType(entry) {
+  return entry?.workType ?? 'movie';
+}
+
+function entryKey(entry) {
+  return `${entryWorkType(entry)}:${entryId(entry)}`;
+}
+
+function detailsPath(entry) {
+  const id = entryId(entry);
+  return entryWorkType(entry) === 'tv' ? `/tv/${id}` : `/movies/${id}`;
+}
+
 export default function Watchlist() {
   const [entries, setEntries] = useState([]);
+  const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [busyIds, setBusyIds] = useState(new Set());
+  const [busyKeys, setBusyKeys] = useState(new Set());
   const [promptEntry, setPromptEntry] = useState(null);
   const [promptRating, setPromptRating] = useState(null);
   const [modalBusy, setModalBusy] = useState(false);
 
   useEffect(() => {
-    watchlistApi
-      .getMine()
+    worksApi
+      .getSavedList()
       .then((res) => setEntries(res.data.entries ?? []))
       .catch((err) => setError(err.response?.data?.error ?? err.message))
       .finally(() => setLoading(false));
@@ -43,41 +54,54 @@ export default function Watchlist() {
   async function handleSubmitWatched(withRating) {
     if (!promptEntry) return;
     const id = entryId(promptEntry);
+    const workType = entryWorkType(promptEntry);
+    const key = entryKey(promptEntry);
     const { movieSnapshot } = promptEntry;
     setModalBusy(true);
     try {
       if (withRating && promptRating) {
         // Rating creation auto-upserts Consumed and removes SavedForLater (backend contract)
-        await ratingsApi.rate({ movieId: id, value: promptRating, movieSnapshot });
+        await worksApi.rate({ workId: id, workType, value: promptRating, movieSnapshot });
       } else {
-        // Just mark as watched — backend removes the SavedForLater entry
-        await watchedApi.add({ movieId: id, movieSnapshot });
+        await worksApi.markConsumed({ workId: id, workType, movieSnapshot });
       }
       closePrompt();
-      setEntries((prev) => prev.filter((e) => entryId(e) !== id));
+      setEntries((prev) => prev.filter((e) => entryKey(e) !== key));
     } finally {
       setModalBusy(false);
     }
   }
 
-  async function handleRemoveFromWatchlist(id) {
-    setBusyIds((prev) => new Set([...prev, id]));
+  async function handleRemove(entry) {
+    const id = entryId(entry);
+    const workType = entryWorkType(entry);
+    const key = entryKey(entry);
+    setBusyKeys((prev) => new Set([...prev, key]));
     try {
-      await watchlistApi.remove(id);
-      setEntries((prev) => prev.filter((e) => entryId(e) !== id));
+      await worksApi.removeFromSaved({ workType, workId: id });
+      setEntries((prev) => prev.filter((e) => entryKey(e) !== key));
     } finally {
-      setBusyIds((prev) => {
+      setBusyKeys((prev) => {
         const next = new Set(prev);
-        next.delete(id);
+        next.delete(key);
         return next;
       });
     }
   }
 
+  const visible = filter === 'all'
+    ? entries
+    : entries.filter((e) => entryWorkType(e) === filter);
+
   return (
     <div className="bg-gray-950 min-h-screen text-gray-100">
       <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-6">
-        <h1 className="text-2xl font-bold">My Watchlist</h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-bold">My Watchlist</h1>
+          {!loading && !error && entries.length > 0 && (
+            <TypeFilter value={filter} onChange={setFilter} />
+          )}
+        </div>
 
         {loading && (
           <div className="flex justify-center py-16">
@@ -89,18 +113,25 @@ export default function Watchlist() {
 
         {!loading && !error && entries.length === 0 && (
           <p className="text-gray-500 text-center py-16">
-            Your watchlist is empty. Browse movies to add some.
+            Your watchlist is empty. Browse movies or TV to add some.
           </p>
         )}
 
-        {!loading && !error && entries.length > 0 && (
+        {!loading && !error && entries.length > 0 && visible.length === 0 && (
+          <p className="text-gray-500 text-center py-16">
+            No {filter === 'tv' ? 'TV shows' : 'movies'} in your watchlist.
+          </p>
+        )}
+
+        {!loading && !error && visible.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {entries.map((entry) => {
-              const id = entryId(entry);
-              const busy = busyIds.has(id);
+            {visible.map((entry) => {
+              const wt = entryWorkType(entry);
+              const key = entryKey(entry);
+              const busy = busyKeys.has(key);
               return (
                 <div key={entry._id} className="bg-gray-900 rounded-lg overflow-hidden">
-                  <Link to={`/movies/${id}`}>
+                  <Link to={detailsPath(entry)} className="block relative">
                     {entry.movieSnapshot?.posterPath ? (
                       <img
                         src={`${IMG_BASE}${entry.movieSnapshot.posterPath}`}
@@ -113,6 +144,9 @@ export default function Watchlist() {
                         No poster
                       </div>
                     )}
+                    <span className="absolute top-2 right-2 bg-neutral-800/80 text-neutral-300 text-xs font-medium px-1.5 py-0.5 rounded">
+                      {wt === 'tv' ? 'TV' : 'Movie'}
+                    </span>
                   </Link>
                   <div className="p-3 space-y-2">
                     <p className="text-white text-sm font-medium leading-tight line-clamp-2">
@@ -126,7 +160,7 @@ export default function Watchlist() {
                       ✓ Mark as Watched
                     </button>
                     <button
-                      onClick={() => handleRemoveFromWatchlist(id)}
+                      onClick={() => handleRemove(entry)}
                       disabled={busy}
                       className="text-xs text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
                     >
