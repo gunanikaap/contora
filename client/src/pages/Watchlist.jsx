@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { worksApi } from '../api/works.js';
 import RatingStars from '../components/RatingStars.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 import { consumeLabel } from '../utils/consumeLabel.js';
 import { TYPE_BORDER, TYPE_PILL, TYPE_LABEL } from '../utils/typeColors.js';
+
+const VALID_WORK_TYPES = ['movie', 'tv', 'anime', 'book'];
 
 function entryId(entry) {
   return entry?.workId ?? (entry?.movieId != null ? String(entry.movieId) : undefined);
@@ -37,6 +39,7 @@ export default function Watchlist() {
   const [promptEntry, setPromptEntry] = useState(null);
   const [promptRating, setPromptRating] = useState(null);
   const [modalBusy, setModalBusy] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     worksApi
@@ -98,6 +101,20 @@ export default function Watchlist() {
     ? entries
     : entries.filter((e) => entryWorkType(e) === filter);
 
+  const pickable = visible.filter((e) => VALID_WORK_TYPES.includes(entryWorkType(e)));
+
+  function handleSurprise() {
+    if (pickable.length === 0) return;
+    const pick = pickable[Math.floor(Math.random() * pickable.length)];
+    navigate(detailsPath(pick));
+  }
+
+  const surpriseTitle = entries.length === 0
+    ? 'Add items to your watchlist first'
+    : pickable.length === 0
+      ? 'No items match the current filter'
+      : undefined;
+
   // addLabel = "Mark as Read" | "Mark as Watched"; modalVerb strips the
   // "as " so button copy reads "mark read" / "mark watched" (lowercase mid-sentence).
   const modalAddLabel = promptEntry
@@ -110,8 +127,20 @@ export default function Watchlist() {
       <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-2xl font-bold">My Watchlist</h1>
-          {!loading && !error && entries.length > 0 && (
-            <TypeFilter value={filter} onChange={setFilter} />
+          {!loading && !error && (
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                onClick={handleSurprise}
+                disabled={pickable.length === 0}
+                title={surpriseTitle}
+                className="bg-indigo-700 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium px-3 py-1.5 rounded transition-colors"
+              >
+                🎲 Surprise me
+              </button>
+              {entries.length > 0 && (
+                <TypeFilter value={filter} onChange={setFilter} />
+              )}
+            </div>
           )}
         </div>
 
