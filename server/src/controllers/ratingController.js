@@ -12,6 +12,18 @@ export const rateMovieValidation = [
     .optional({ nullable: true })
     .isInt({ min: 0 })
     .withMessage('movieSnapshot.runtime must be a non-negative integer'),
+  body('note')
+    .optional()
+    .isString().withMessage('note must be a string')
+    .isLength({ max: 500 }).withMessage('note must be 500 characters or fewer'),
+];
+
+export const updateNoteValidation = [
+  body('note')
+    .exists({ checkNull: false }).withMessage('note is required')
+    .isString().withMessage('note must be a string')
+    .trim()
+    .isLength({ max: 500 }).withMessage('note must be 500 characters or fewer'),
 ];
 
 function resolveWork(body) {
@@ -36,13 +48,17 @@ export async function rateMovie(req, res, next) {
 
     const { workId, workType } = work;
     const { value, movieSnapshot } = req.body;
+    // Distinguish "note key absent" (preserve existing) from "note: ''" (clear).
+    const noteProvided = Object.prototype.hasOwnProperty.call(req.body, 'note');
+    const note = noteProvided ? req.body.note : undefined;
 
     const rating = await ratingRepository.upsert(
       req.user._id,
       workId,
       workType,
       Number(value),
-      movieSnapshot
+      movieSnapshot,
+      note
     );
 
     // Auto-move: upsert consumed, remove from saved-for-later
@@ -50,6 +66,33 @@ export async function rateMovie(req, res, next) {
     await savedForLaterRepository.remove(req.user._id, workType, workId);
 
     res.json({ rating });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PATCH /api/ratings/:workType/:workId/note — update only the note field
+// on an existing rating. 404 if no rating exists for this work.
+export async function updateNote(req, res, next) {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+
+    const { workType, workId } = req.params;
+    const { note } = req.body;
+
+    const updated = await ratingRepository.updateNote(
+      req.user._id,
+      workType,
+      String(workId),
+      note
+    );
+
+    if (!updated) {
+      return res.status(404).json({ error: 'Rating not found' });
+    }
+
+    res.json({ rating: updated });
   } catch (err) {
     next(err);
   }

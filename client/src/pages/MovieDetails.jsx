@@ -5,6 +5,7 @@ import { worksApi } from '../api/works.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useWorkStatus } from '../hooks/useWorkStatus.js';
 import RatingStars from '../components/RatingStars.jsx';
+import RatingNoteField from '../components/RatingNoteField.jsx';
 import WatchlistButton from '../components/WatchlistButton.jsx';
 import WatchedButton from '../components/WatchedButton.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
@@ -239,6 +240,12 @@ export default function MovieDetails() {
                 <p className="text-xs text-gray-500">Your rating</p>
                 <RatingStars value={workStatus.rating} onRate={handleRate} size="lg" />
               </div>
+              {workStatus.rating != null && (
+                <RatingNoteField
+                  currentNote={workStatus.note}
+                  onSave={(newNote) => workStatus.updateNote(newNote)}
+                />
+              )}
               <div className="pt-4 flex flex-wrap gap-2">
                 <WatchlistButton
                   key={watchlistBust}

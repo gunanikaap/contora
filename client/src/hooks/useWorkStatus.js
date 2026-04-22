@@ -13,7 +13,7 @@ export function useWorkStatus(workId, workType = 'movie') {
 
   const [state, setState] = useState(() => {
     const cached = statusCache.get(key);
-    return cached ?? { isSaved: false, isConsumed: false, rating: null, loading: true };
+    return cached ?? { isSaved: false, isConsumed: false, rating: null, note: '', loading: true };
   });
 
   const fetchStatus = useCallback(async () => {
@@ -29,6 +29,7 @@ export function useWorkStatus(workId, workType = 'movie') {
         isSaved: savedRes.data.inList ?? false,
         isConsumed: consumedRes.data.isConsumed ?? false,
         rating: ratingRes.data.rating?.value ?? null,
+        note: ratingRes.data.rating?.note ?? '',
         loading: false,
       };
       statusCache.set(key, next);
@@ -69,9 +70,10 @@ export function useWorkStatus(workId, workType = 'movie') {
 
   const unconsume = useCallback(async () => {
     await worksApi.removeFromConsumed({ workType, workId: String(workId) });
-    const next = { ...statusCache.get(key), isConsumed: false, rating: null };
+    // Removing from consumed cascades to rating deletion server-side, so reset note here too.
+    const next = { ...statusCache.get(key), isConsumed: false, rating: null, note: '' };
     statusCache.set(key, next);
-    setState((s) => ({ ...s, isConsumed: false, rating: null }));
+    setState((s) => ({ ...s, isConsumed: false, rating: null, note: '' }));
   }, [workId, workType, key]);
 
   const rate = useCallback(async (value, movieSnapshot) => {
@@ -83,9 +85,16 @@ export function useWorkStatus(workId, workType = 'movie') {
 
   const unrate = useCallback(async () => {
     await worksApi.removeRating({ workType, workId: String(workId) });
-    const next = { ...statusCache.get(key), rating: null };
+    const next = { ...statusCache.get(key), rating: null, note: '' };
     statusCache.set(key, next);
-    setState((s) => ({ ...s, rating: null }));
+    setState((s) => ({ ...s, rating: null, note: '' }));
+  }, [workId, workType, key]);
+
+  const updateNote = useCallback(async (newNote) => {
+    await worksApi.updateNote({ workType, workId: String(workId), note: newNote });
+    const next = { ...statusCache.get(key), note: newNote };
+    statusCache.set(key, next);
+    setState((s) => ({ ...s, note: newNote }));
   }, [workId, workType, key]);
 
   return {
@@ -97,5 +106,6 @@ export function useWorkStatus(workId, workType = 'movie') {
     unconsume,
     rate,
     unrate,
+    updateNote,
   };
 }

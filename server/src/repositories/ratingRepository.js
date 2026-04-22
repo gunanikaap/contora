@@ -1,15 +1,29 @@
 import Rating from '../models/Rating.js';
 
 const ratingRepository = {
-  upsert(userId, workId, workType, value, movieSnapshot) {
+  upsert(userId, workId, workType, value, movieSnapshot, note) {
     const update = { value, movieSnapshot };
     if (workType === 'movie') {
       update.movieId = Number(workId) || undefined;
+    }
+    // note is intentionally only included when explicitly provided.
+    // Caller passes undefined to preserve any existing note on re-rate;
+    // empty string clears it. See ratingController.rateMovie hasOwnProperty check.
+    if (note !== undefined) {
+      update.note = note;
     }
     return Rating.findOneAndUpdate(
       { userId, workType, workId },
       update,
       { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+  },
+
+  updateNote(userId, workType, workId, note) {
+    return Rating.findOneAndUpdate(
+      { userId, workType, workId: String(workId) },
+      { note },
+      { new: true }
     );
   },
 

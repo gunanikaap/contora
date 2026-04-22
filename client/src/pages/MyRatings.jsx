@@ -112,6 +112,11 @@ export default function MyRatings() {
                       {r.movieSnapshot?.title ?? 'Unknown'}
                     </p>
                     <RatingStars value={r.value} readOnly size="sm" />
+                    {r.note && (
+                      <p className="text-xs italic text-gray-400 border-l-2 border-gray-700 pl-2 break-words whitespace-pre-wrap">
+                        {r.note}
+                      </p>
+                    )}
                     <button
                       onClick={() => handleUnrate(r)}
                       className="text-xs text-red-400 hover:text-red-300 transition-colors"

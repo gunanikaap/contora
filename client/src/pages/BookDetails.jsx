@@ -10,6 +10,7 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import BookWhereToRead from '../components/BookWhereToRead.jsx';
 import { consumeLabel } from '../utils/consumeLabel.js';
+import RatingNoteField from '../components/RatingNoteField.jsx';
 import { estimateRuntime } from '../utils/runtime.js';
 
 export default function BookDetails() {
@@ -223,6 +224,12 @@ export default function BookDetails() {
                 <p className="text-xs text-gray-500">Your rating</p>
                 <RatingStars value={workStatus.rating} onRate={handleRate} size="lg" />
               </div>
+              {workStatus.rating != null && (
+                <RatingNoteField
+                  currentNote={workStatus.note}
+                  onSave={(newNote) => workStatus.updateNote(newNote)}
+                />
+              )}
               <div className="pt-4 flex flex-wrap gap-2">
                 {!workStatus.loading && (
                   <button

@@ -19,6 +19,7 @@ const ratingSchema = new mongoose.Schema(
       default: 'movie',
     },
     value: { type: Number, required: true, min: 1, max: 5 },
+    note: { type: String, default: '', maxlength: 500, trim: true },
     movieSnapshot: {
       title: String,
       posterPath: String,
