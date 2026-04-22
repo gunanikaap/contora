@@ -1,4 +1,4 @@
-import tmdbService from '../services/tmdbService.js';
+import tmdbService, { extractTmdbCredits } from '../services/tmdbService.js';
 import ratingRepository from '../repositories/ratingRepository.js';
 
 export async function getTrending(req, res, next) {
@@ -46,6 +46,7 @@ export async function getMovieDetails(req, res, next) {
       cineVerseRatingCount: count,
       watchProviders,
       releaseDates: releaseDatesData.results ?? [],
+      credits: extractTmdbCredits(data),
     });
   } catch (err) {
     next(err);

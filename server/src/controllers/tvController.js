@@ -1,4 +1,4 @@
-import tmdbService from '../services/tmdbService.js';
+import tmdbService, { extractTmdbCredits } from '../services/tmdbService.js';
 import ratingRepository from '../repositories/ratingRepository.js';
 
 // TMDB /tv/:id/content_ratings returns { results: [{ iso_3166_1, rating }] }.
@@ -89,6 +89,7 @@ export async function getTvDetails(req, res, next) {
       cineVerseRatingCount: count,
       watchProviders,
       releaseDates: normalizeContentRatingsToReleaseDates(contentRatings.results ?? []),
+      credits: extractTmdbCredits(data, { includeCreatedBy: true }),
     });
   } catch (err) {
     next(err);

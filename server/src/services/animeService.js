@@ -88,6 +88,14 @@ class AnimeService {
     return this._get(`/anime/${animeId}/recommendations`);
   }
 
+  // Jikan's /full endpoint does NOT include staff; fetch separately.
+  // Throughput note: detail-page load now costs 2 Jikan calls instead of 1.
+  // The shared queue (3 req/sec, 400ms spacing) absorbs this; if it becomes
+  // hot, consider caching staff per animeId.
+  getStaff(animeId) {
+    return this._get(`/anime/${animeId}/staff`);
+  }
+
   async getGenres() {
     if (this._genreCache) return this._genreCache;
     const data = await this._get('/genres/anime');

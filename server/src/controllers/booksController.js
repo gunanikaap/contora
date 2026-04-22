@@ -53,10 +53,24 @@ export async function getBookDetails(req, res, next) {
     if (!details) {
       return res.status(404).json({ error: 'Book not found' });
     }
+    const authors = Array.isArray(details.authors) ? details.authors : [];
+    const credits = {
+      cast: [],
+      crew: authors
+        .filter((a) => typeof a === 'string' && a.trim())
+        .map((author) => ({
+          provider: 'book',
+          id: author,
+          name: author,
+          role: 'Author',
+          profileUrl: null,
+        })),
+    };
     res.json({
       ...details,
       cineVerseRating: average !== null ? Math.round(average * 10) / 10 : null,
       cineVerseRatingCount: count,
+      credits,
     });
   } catch (err) {
     next(err);

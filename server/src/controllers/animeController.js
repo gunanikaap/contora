@@ -1,5 +1,5 @@
 import animeService from '../services/animeService.js';
-import animeProvider, { normalizeAnime } from '../services/animeProvider.js';
+import animeProvider, { normalizeAnime, normalizeStaff } from '../services/animeProvider.js';
 import ratingRepository from '../repositories/ratingRepository.js';
 
 function normalizeList(payload) {
@@ -59,9 +59,13 @@ export async function getGenres(req, res, next) {
 export async function getAnimeDetails(req, res, next) {
   try {
     const { animeId } = req.params;
-    const [details, { average, count }] = await Promise.all([
+    const [details, { average, count }, rawStaff] = await Promise.all([
       animeProvider.getDetails(animeId),
       ratingRepository.getAverageByWork('anime', String(animeId)),
+      animeService.getStaff(animeId).catch((err) => {
+        console.warn(`[anime/staff] failed for ${animeId}:`, err.message);
+        return null;
+      }),
     ]);
     if (!details) {
       return res.status(404).json({ error: 'Anime not found' });
@@ -70,6 +74,7 @@ export async function getAnimeDetails(req, res, next) {
       ...details,
       cineVerseRating: average !== null ? Math.round(average * 10) / 10 : null,
       cineVerseRatingCount: count,
+      credits: { cast: [], crew: normalizeStaff(rawStaff) },
     });
   } catch (err) {
     next(err);

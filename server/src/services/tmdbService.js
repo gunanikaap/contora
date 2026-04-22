@@ -1,6 +1,61 @@
 import axios from 'axios';
 import { env } from '../config/env.js';
 
+const TMDB_PROFILE_BASE = 'https://image.tmdb.org/t/p/w185';
+const TMDB_CREW_JOBS = new Set(['Director', 'Writer', 'Screenplay']);
+
+// Reshape a TMDB movie/tv detail payload (with append_to_response=credits)
+// into the uniform { cast: [...], crew: [...] } shape served by /api/<type>/:id.
+// Pass { includeCreatedBy: true } for TV — TMDB exposes show creators on the
+// top-level `created_by` field, not in the credits.crew array.
+export function extractTmdbCredits(rawData, { includeCreatedBy = false } = {}) {
+  if (!rawData) return { cast: [], crew: [] };
+
+  const rawCast = Array.isArray(rawData.credits?.cast) ? rawData.credits.cast : [];
+  const cast = rawCast
+    .slice()
+    .sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER))
+    .slice(0, 10)
+    .map((m) => ({
+      provider: 'tmdb',
+      id: m.id,
+      name: m.name,
+      character: m.character ?? null,
+      profileUrl: m.profile_path ? `${TMDB_PROFILE_BASE}${m.profile_path}` : null,
+    }));
+
+  const crewByKey = new Map();
+  const rawCrew = Array.isArray(rawData.credits?.crew) ? rawData.credits.crew : [];
+  for (const m of rawCrew) {
+    if (!TMDB_CREW_JOBS.has(m.job)) continue;
+    const key = `${m.id}:${m.job}`;
+    if (crewByKey.has(key)) continue;
+    crewByKey.set(key, {
+      provider: 'tmdb',
+      id: m.id,
+      name: m.name,
+      role: m.job,
+      profileUrl: m.profile_path ? `${TMDB_PROFILE_BASE}${m.profile_path}` : null,
+    });
+  }
+
+  if (includeCreatedBy && Array.isArray(rawData.created_by)) {
+    for (const c of rawData.created_by) {
+      const key = `${c.id}:Creator`;
+      if (crewByKey.has(key)) continue;
+      crewByKey.set(key, {
+        provider: 'tmdb',
+        id: c.id,
+        name: c.name,
+        role: 'Creator',
+        profileUrl: c.profile_path ? `${TMDB_PROFILE_BASE}${c.profile_path}` : null,
+      });
+    }
+  }
+
+  return { cast, crew: [...crewByKey.values()] };
+}
+
 class TmdbService {
   constructor() {
     this.client = axios.create({

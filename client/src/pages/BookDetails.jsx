@@ -9,6 +9,7 @@ import WatchedButton from '../components/WatchedButton.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import SimilarWorks from '../components/SimilarWorks.jsx';
+import CastAndCrew from '../components/CastAndCrew.jsx';
 import BookWhereToRead from '../components/BookWhereToRead.jsx';
 import { consumeLabel } from '../utils/consumeLabel.js';
 import RatingNoteField from '../components/RatingNoteField.jsx';
@@ -260,6 +261,8 @@ export default function BookDetails() {
         </div>
 
         <QuotesSection workType="book" workId={volumeId} />
+
+        <CastAndCrew credits={book.credits} />
 
         <SimilarWorks workType="book" workId={volumeId} />
       </div>

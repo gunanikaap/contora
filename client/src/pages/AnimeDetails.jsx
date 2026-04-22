@@ -10,6 +10,7 @@ import WatchedButton from '../components/WatchedButton.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import SimilarWorks from '../components/SimilarWorks.jsx';
+import CastAndCrew from '../components/CastAndCrew.jsx';
 import AnimeStreamingLinks from '../components/AnimeStreamingLinks.jsx';
 import { pickCertification } from '../utils/certification.js';
 import { estimateRuntime } from '../utils/runtime.js';
@@ -293,6 +294,8 @@ export default function AnimeDetails() {
         </div>
 
         <QuotesSection workType="anime" workId={animeId} />
+
+        <CastAndCrew credits={anime.credits} />
 
         <SimilarWorks workType="anime" workId={animeId} />
 

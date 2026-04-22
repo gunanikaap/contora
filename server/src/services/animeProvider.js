@@ -57,4 +57,33 @@ async function getDetails(id) {
   return normalizeAnime(raw?.data ?? null);
 }
 
+// Jikan /anime/{id}/staff returns { data: [{ person, positions: [...] }] }.
+// Keep only people whose positions include "Director" or "Original Creator".
+const ANIME_STAFF_ROLES = new Set(['Director', 'Original Creator']);
+
+export function normalizeStaff(rawStaff) {
+  if (!rawStaff || !Array.isArray(rawStaff.data)) return [];
+  const seen = new Set();
+  const crew = [];
+  for (const entry of rawStaff.data) {
+    const positions = Array.isArray(entry.positions) ? entry.positions : [];
+    const id = entry.person?.mal_id;
+    if (id == null) continue;
+    for (const pos of positions) {
+      if (!ANIME_STAFF_ROLES.has(pos)) continue;
+      const key = `${id}:${pos}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      crew.push({
+        provider: 'jikan',
+        id,
+        name: entry.person.name ?? '(unknown)',
+        role: pos,
+        profileUrl: entry.person.images?.jpg?.image_url ?? null,
+      });
+    }
+  }
+  return crew;
+}
+
 export default { getDetails };

@@ -10,6 +10,7 @@ import WatchedButton from '../components/WatchedButton.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import SimilarWorks from '../components/SimilarWorks.jsx';
+import CastAndCrew from '../components/CastAndCrew.jsx';
 import WatchProviders from '../components/WatchProviders.jsx';
 import { pickCertification, isAdultRating } from '../utils/certification.js';
 import { estimateRuntime } from '../utils/runtime.js';
@@ -128,8 +129,6 @@ export default function TVDetails() {
   const trailer = tv.videos?.results?.find(
     (v) => v.site === 'YouTube' && v.type === 'Trailer'
   );
-
-  const cast = tv.credits?.cast?.slice(0, 10) ?? [];
 
   const certification = pickCertification(tv.releaseDates ?? [], region);
   const isAdult = certification ? isAdultRating(certification, region) : false;
@@ -298,6 +297,8 @@ export default function TVDetails() {
 
         <QuotesSection workType="tv" workId={tvId} />
 
+        <CastAndCrew credits={tv.credits} />
+
         <SimilarWorks workType="tv" workId={tvId} />
 
         {/* Trailer */}
@@ -316,32 +317,6 @@ export default function TVDetails() {
           </div>
         )}
 
-        {/* Cast */}
-        {cast.length > 0 && (
-          <div className="mt-10 space-y-4">
-            <h2 className="text-xl font-semibold">Cast</h2>
-            <div className="flex gap-4 overflow-x-auto pb-2">
-              {cast.map((member) => (
-                <div key={member.cast_id ?? member.id} className="shrink-0 w-20 text-center space-y-1">
-                  {member.profile_path ? (
-                    <img
-                      src={`${IMG_BASE}w185${member.profile_path}`}
-                      alt={member.name}
-                      className="w-16 h-16 rounded-full object-cover mx-auto"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="w-16 h-16 rounded-full bg-gray-800 flex items-center justify-center mx-auto text-gray-600 text-lg font-bold">
-                      {member.name[0]}
-                    </div>
-                  )}
-                  <p className="text-xs text-gray-200 leading-tight">{member.name}</p>
-                  <p className="text-xs text-gray-500 leading-tight">{member.character}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
       <ConfirmDialog
