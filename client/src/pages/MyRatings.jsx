@@ -4,6 +4,7 @@ import { worksApi } from '../api/works.js';
 import RatingStars from '../components/RatingStars.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
+import { TYPE_BORDER, TYPE_PILL, TYPE_LABEL } from '../utils/typeColors.js';
 
 function ratingId(r) {
   return r?.workId ?? (r?.movieId != null ? String(r.movieId) : undefined);
@@ -86,7 +87,7 @@ export default function MyRatings() {
               const wt = ratingWorkType(r);
               const posterSrc = resolvePosterSrc(r.movieSnapshot?.posterPath);
               return (
-                <div key={r._id} className="bg-gray-900 rounded-lg overflow-hidden">
+                <div key={r._id} className={`bg-gray-900 rounded-lg overflow-hidden ${TYPE_BORDER[wt] ?? ''}`}>
                   <Link to={detailsPath(r)} className="block relative">
                     {posterSrc ? (
                       <img
@@ -100,9 +101,11 @@ export default function MyRatings() {
                         No poster
                       </div>
                     )}
-                    <span className="absolute top-2 right-2 bg-neutral-800/80 text-neutral-300 text-xs font-medium px-1.5 py-0.5 rounded">
-                      {wt === 'book' ? 'Book' : wt === 'anime' ? 'Anime' : wt === 'tv' ? 'TV' : 'Movie'}
-                    </span>
+                    {TYPE_PILL[wt] && (
+                      <span className={`absolute top-2 right-2 z-10 ${TYPE_PILL[wt]}`}>
+                        {TYPE_LABEL[wt]}
+                      </span>
+                    )}
                   </Link>
                   <div className="p-3 space-y-2">
                     <p className="text-white text-sm font-medium leading-tight line-clamp-2">

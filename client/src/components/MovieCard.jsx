@@ -1,20 +1,7 @@
 import { Link } from 'react-router-dom';
+import { TYPE_BORDER, TYPE_PILL, TYPE_LABEL } from '../utils/typeColors.js';
 
 const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
-
-const TYPE_BORDER = {
-  movie: 'border-l-4 border-l-red-500',
-  tv:    'border-l-4 border-l-blue-500',
-  anime: 'border-l-4 border-l-purple-500',
-  book:  'border-l-4 border-l-amber-500',
-};
-
-const TYPE_PILL = {
-  movie: { label: 'Movie', bg: 'bg-red-500/90' },
-  tv:    { label: 'TV',    bg: 'bg-blue-500/90' },
-  anime: { label: 'Anime', bg: 'bg-purple-500/90' },
-  book:  { label: 'Book',  bg: 'bg-amber-500/90' },
-};
 
 export default function MovieCard({ movie, workType = 'movie' }) {
   const title = movie.title ?? movie.name ?? movie.title_english ?? '';
@@ -31,18 +18,16 @@ export default function MovieCard({ movie, workType = 'movie' }) {
           : `/movies/${movie.id}`;
   const posterSrc = movie.poster_url
     ?? (movie.poster_path ? `${IMG_BASE}${movie.poster_path}` : null);
-  const pill = TYPE_PILL[workType] ?? null;
+  const pillClass = TYPE_PILL[workType];
 
   return (
     <Link
       to={to}
       className={`group relative block bg-gray-900 rounded-lg overflow-hidden hover:ring-2 hover:ring-indigo-500 transition-all ${TYPE_BORDER[workType] ?? ''}`}
     >
-      {pill && (
-        <span
-          className={`absolute top-2 right-2 z-10 text-xs px-2 py-0.5 rounded font-medium text-white ${pill.bg}`}
-        >
-          {pill.label}
+      {pillClass && (
+        <span className={`absolute top-2 right-2 z-10 ${pillClass}`}>
+          {TYPE_LABEL[workType]}
         </span>
       )}
       {posterSrc ? (
