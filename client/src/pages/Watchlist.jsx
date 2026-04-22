@@ -6,6 +6,7 @@ import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 import { consumeLabel } from '../utils/consumeLabel.js';
 import { TYPE_BORDER, TYPE_PILL, TYPE_LABEL } from '../utils/typeColors.js';
+import { RUNTIME_BUCKETS } from '../utils/runtime.js';
 
 const VALID_WORK_TYPES = ['movie', 'tv', 'anime', 'book'];
 
@@ -33,6 +34,7 @@ function detailsPath(entry) {
 export default function Watchlist() {
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('all');
+  const [runtimeFilter, setRuntimeFilter] = useState('any');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [busyKeys, setBusyKeys] = useState(new Set());
@@ -101,7 +103,12 @@ export default function Watchlist() {
     ? entries
     : entries.filter((e) => entryWorkType(e) === filter);
 
-  const pickable = visible.filter((e) => VALID_WORK_TYPES.includes(entryWorkType(e)));
+  const activeBucket = RUNTIME_BUCKETS.find((b) => b.key === runtimeFilter) ?? RUNTIME_BUCKETS[0];
+  const visibleByRuntime = visible.filter((e) =>
+    activeBucket.test(e.movieSnapshot?.runtime ?? null)
+  );
+
+  const pickable = visibleByRuntime.filter((e) => VALID_WORK_TYPES.includes(entryWorkType(e)));
 
   function handleSurprise() {
     if (pickable.length === 0) return;
@@ -112,7 +119,7 @@ export default function Watchlist() {
   const surpriseTitle = entries.length === 0
     ? 'Add items to your watchlist first'
     : pickable.length === 0
-      ? 'No items match the current filter'
+      ? 'No items match the current filters'
       : undefined;
 
   // addLabel = "Mark as Read" | "Mark as Watched"; modalVerb strips the
@@ -125,21 +132,45 @@ export default function Watchlist() {
   return (
     <div className="bg-gray-950 min-h-screen text-gray-100">
       <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold">My Watchlist</h1>
-          {!loading && !error && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h1 className="text-2xl font-bold">My Watchlist</h1>
+            {!loading && !error && (
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={handleSurprise}
+                  disabled={pickable.length === 0}
+                  title={surpriseTitle}
+                  className="bg-indigo-700 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium px-3 py-1.5 rounded transition-colors"
+                >
+                  🎲 Surprise me
+                </button>
+                {entries.length > 0 && (
+                  <TypeFilter value={filter} onChange={setFilter} />
+                )}
+              </div>
+            )}
+          </div>
+          {!loading && !error && entries.length > 0 && (
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                onClick={handleSurprise}
-                disabled={pickable.length === 0}
-                title={surpriseTitle}
-                className="bg-indigo-700 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium px-3 py-1.5 rounded transition-colors"
-              >
-                🎲 Surprise me
-              </button>
-              {entries.length > 0 && (
-                <TypeFilter value={filter} onChange={setFilter} />
-              )}
+              <div className="flex gap-2">
+                {RUNTIME_BUCKETS.map((bucket) => (
+                  <button
+                    key={bucket.key}
+                    onClick={() => setRuntimeFilter(bucket.key)}
+                    className={`text-sm px-3 py-1 rounded transition-colors ${
+                      runtimeFilter === bucket.key
+                        ? 'bg-indigo-700 text-white'
+                        : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+                    }`}
+                  >
+                    {bucket.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-xs text-gray-500">
+                Movie = film length · TV/Anime = one episode · Book = reading time
+              </span>
             </div>
           )}
         </div>
@@ -164,9 +195,15 @@ export default function Watchlist() {
           </p>
         )}
 
-        {!loading && !error && visible.length > 0 && (
+        {!loading && !error && visible.length > 0 && visibleByRuntime.length === 0 && (
+          <p className="text-gray-500 text-center py-16">
+            No items match the selected runtime.
+          </p>
+        )}
+
+        {!loading && !error && visibleByRuntime.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {visible.map((entry) => {
+            {visibleByRuntime.map((entry) => {
               const wt = entryWorkType(entry);
               const key = entryKey(entry);
               const busy = busyKeys.has(key);
