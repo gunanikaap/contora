@@ -1,11 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { moviesApi } from '../api/movies.js';
 import { tvApi } from '../api/tv.js';
 import { animeApi } from '../api/anime.js';
 import { booksApi } from '../api/books.js';
+import { statsApi } from '../api/stats.js';
+import { useAuth } from '../hooks/useAuth.js';
 import MovieGrid from '../components/MovieGrid.jsx';
+import MonthTracker from '../components/MonthTracker.jsx';
 
 const MAX_ITEMS = 24;
+
+function currentMonthKey() {
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+}
 
 const PROVIDER_LABELS = ['movie', 'tv', 'anime', 'book'];
 
@@ -38,10 +49,35 @@ function extractList(result, providerIndex) {
 }
 
 export default function Home() {
+  const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [failedProviders, setFailedProviders] = useState([]);
   const [allFailed, setAllFailed] = useState(false);
+  const [currentMonth, setCurrentMonth] = useState(null);
+
+  useEffect(() => {
+    if (!user) {
+      setCurrentMonth(null);
+      return;
+    }
+    let cancelled = false;
+    statsApi
+      .getMonthly()
+      .then((res) => {
+        if (cancelled) return;
+        const key = currentMonthKey();
+        const found = (res.data.months ?? []).find((m) => m.month === key);
+        setCurrentMonth(found ?? null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setCurrentMonth(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   const fetchAll = useCallback(() => {
     setLoading(true);
@@ -87,6 +123,18 @@ export default function Home() {
           <h1 className="text-4xl font-bold tracking-tight">CineVerse</h1>
           <p className="text-gray-400">Discover movies, TV, anime, and books</p>
         </div>
+
+        {user && currentMonth && (
+          <div className="space-y-2 max-w-2xl mx-auto">
+            <MonthTracker label={currentMonth.label} counts={currentMonth.counts} />
+            <Link
+              to="/stats"
+              className="text-sm text-indigo-400 hover:text-indigo-300 inline-block"
+            >
+              → View full tracker
+            </Link>
+          </div>
+        )}
 
         <div className="space-y-4">
           <div className="space-y-1">

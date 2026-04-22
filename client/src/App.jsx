@@ -20,6 +20,7 @@ import Watchlist from './pages/Watchlist.jsx';
 import Watched from './pages/Watched.jsx';
 import MyRatings from './pages/MyRatings.jsx';
 import Surprise from './pages/Surprise.jsx';
+import Stats from './pages/Stats.jsx';
 
 export default function App() {
   return (
@@ -63,6 +64,10 @@ export default function App() {
           <Route
             path="/surprise"
             element={<ProtectedRoute><Surprise /></ProtectedRoute>}
+          />
+          <Route
+            path="/stats"
+            element={<ProtectedRoute><Stats /></ProtectedRoute>}
           />
         </Routes>
       </div>
