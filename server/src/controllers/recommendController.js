@@ -1,145 +1,219 @@
 import { validationResult } from 'express-validator';
+import { moodMap } from '../config/moodMap.js';
+import { percentileRankWithinProvider } from '../utils/normalize.js';
 import ratingRepository from '../repositories/ratingRepository.js';
 import savedForLaterRepository from '../repositories/savedForLaterRepository.js';
 import consumedRepository from '../repositories/consumedRepository.js';
 import tmdbService from '../services/tmdbService.js';
+import animeService from '../services/animeService.js';
+import booksService from '../services/booksService.js';
 
-const MOODS = {
-  'funny':        { label: 'Funny',        genreIds: [35] },
-  'feel_good':    { label: 'Feel-good',    genreIds: [35, 10751, 10402, 16] },
-  'chill':        { label: 'Chill',        genreIds: [18, 35, 10749] },
-  'romantic':     { label: 'Romantic',     genreIds: [10749, 18] },
-  'thrilling':    { label: 'Thrilling',    genreIds: [28, 53, 80] },
-  'scary':        { label: 'Scary',        genreIds: [27] },
-  'mind_bending': { label: 'Mind-bending', genreIds: [878, 9648] },
-  'adventure':    { label: 'Adventure',    genreIds: [12, 14, 28] },
-};
+const TARGET_RESULTS = 20;
+const PER_PROVIDER_FETCH = 20;
+const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
-const GENRE_NAMES = {
-  28: 'Action', 12: 'Adventure', 36: 'History', 80: 'Crime',
-  99: 'Documentary', 18: 'Drama', 10751: 'Family', 14: 'Fantasy',
-  10402: 'Music', 9648: 'Mystery', 10749: 'Romance', 878: 'Science Fiction',
-  27: 'Horror', 53: 'Thriller', 16: 'Animation',
-};
+// ───────────────────────────────────────────────────────────────
+// Movie-side personalization (Phase 1 behavior preserved).
+// Asymmetry is intentional: the Phase 5 brief locks personalization to
+// movies only — our TV / anime / book rating corpus is too sparse for
+// favorite-genre affinity or engagement exclusion to produce a useful
+// signal. Revisit once cross-type ratings accumulate.
+// ───────────────────────────────────────────────────────────────
 
-// Module-scope cache: tmdbId (Number) → genre ID array.
-// Clears on process restart. Avoids N repeated TMDB calls for the same movie.
 const movieGenreCache = new Map();
 
-async function fetchMovieGenres(tmdbId) {
+async function fetchMovieGenresForTmdbId(tmdbId) {
   if (movieGenreCache.has(tmdbId)) return movieGenreCache.get(tmdbId);
-  console.log(`[recommend] genre cache miss for tmdbId ${tmdbId} — fetching from TMDB`);
   const data = await tmdbService.getMovieGenres(tmdbId);
   const ids = (data.genres ?? []).map((g) => g.id);
   movieGenreCache.set(tmdbId, ids);
   return ids;
 }
 
-async function getUserFavoriteGenres(userId) {
-  // Only movies contribute to genre affinity in Phase 1
+async function getUserFavoriteMovieGenres(userId) {
   const allRatings = await ratingRepository.findByUser(userId);
   const highRated = allRatings.filter((r) => r.value >= 4 && r.workType === 'movie');
   if (highRated.length === 0) return [];
-
   const tallies = new Map();
   await Promise.all(
     highRated.map(async (r) => {
-      // workId is a String; TMDB expects a Number
       const tmdbId = Number(r.workId);
-      const genreIds = await fetchMovieGenres(tmdbId);
-      for (const id of genreIds) {
-        tallies.set(id, (tallies.get(id) ?? 0) + 1);
-      }
+      const genreIds = await fetchMovieGenresForTmdbId(tmdbId);
+      for (const id of genreIds) tallies.set(id, (tallies.get(id) ?? 0) + 1);
     })
   );
-
   return [...tallies.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
     .map(([id]) => id);
 }
 
-async function getUserEngagedIds(userId) {
-  // Filter to movies only for Phase 1 — future phases broaden this
+async function getUserEngagedMovieIds(userId) {
   const [ratings, saved, consumed] = await Promise.all([
     ratingRepository.findByUser(userId),
     savedForLaterRepository.findByUser(userId, 'movie'),
     consumedRepository.findByUser(userId, 'movie'),
   ]);
   const ids = new Set();
-  // workId is String; TMDB discover returns numeric ids — convert for comparison
   for (const r of ratings)  if (r.workType === 'movie') ids.add(Number(r.workId));
   for (const s of saved)    ids.add(Number(s.workId));
   for (const c of consumed) ids.add(Number(c.workId));
   return ids;
 }
 
-function buildReasoning(moodLabel, favoriteGenres, moodGenreIds, usedFavorites) {
-  if (favoriteGenres.length === 0) {
-    return `Popular ${moodLabel} pick for you`;
-  }
-  if (usedFavorites) {
-    const overlap = moodGenreIds.find((id) => favoriteGenres.includes(id));
-    const genreName = overlap ? (GENRE_NAMES[overlap] ?? 'your favorites') : 'your favorites';
-    return `Matches your ${moodLabel} mood and your love of ${genreName}`;
-  }
-  return `A top ${moodLabel} pick — rate more movies to unlock personalized recommendations`;
+// ───────────────────────────────────────────────────────────────
+// Per-provider candidate fetchers.
+// Each returns an array of items normalized to the unified card shape
+// { workId, workType, title, posterUrl, releaseDate, voteAverage }
+// and preserves voteAverage as the rating key fed into the percentile helper.
+// A fetcher that's been skipped (mood has `null` for its type) returns [].
+// A fetcher that throws is handled by the Promise.allSettled branch above.
+// ───────────────────────────────────────────────────────────────
+
+async function fetchMovieCandidates(moodEntry, userId) {
+  const genreIds = moodEntry.movieGenreIds;
+  if (!genreIds || genreIds.length === 0) return [];
+
+  const [favoriteGenres, engagedIds] = await Promise.all([
+    getUserFavoriteMovieGenres(userId),
+    getUserEngagedMovieIds(userId),
+  ]);
+  const intersection = genreIds.filter((id) => favoriteGenres.includes(id));
+  const targetGenreIds = intersection.length > 0 ? intersection : genreIds;
+
+  const data = await tmdbService.discoverByGenres({ genreIds: targetGenreIds, page: 1 });
+  const raw = data.results ?? [];
+  return raw
+    .filter((m) => !engagedIds.has(m.id))
+    .slice(0, PER_PROVIDER_FETCH)
+    .map((m) => ({
+      workId: String(m.id),
+      workType: 'movie',
+      title: m.title ?? '',
+      posterUrl: m.poster_path ? `${TMDB_IMG_BASE}${m.poster_path}` : null,
+      releaseDate: m.release_date ?? null,
+      voteAverage: typeof m.vote_average === 'number' ? m.vote_average : null,
+    }));
 }
 
-async function discoverPage(targetGenreIds, page) {
-  const data = await tmdbService.discoverByGenres({ genreIds: targetGenreIds, page });
-  return data.results ?? [];
+async function fetchTvCandidates(moodEntry) {
+  const genreIds = moodEntry.tvGenreIds;
+  if (!genreIds || genreIds.length === 0) return [];
+  // TMDB TV discover takes a single genre id via the existing helper.
+  // When the brief gives multi-ids in future, iterate.
+  const data = await tmdbService.getTvByGenre(genreIds[0], 1);
+  const raw = data.results ?? [];
+  return raw.slice(0, PER_PROVIDER_FETCH).map((t) => ({
+    workId: String(t.id),
+    workType: 'tv',
+    title: t.name ?? t.original_name ?? '',
+    posterUrl: t.poster_path ? `${TMDB_IMG_BASE}${t.poster_path}` : null,
+    releaseDate: t.first_air_date ?? null,
+    voteAverage: typeof t.vote_average === 'number' ? t.vote_average : null,
+  }));
 }
+
+async function fetchAnimeCandidates(moodEntry) {
+  const genreIds = moodEntry.animeGenreIds;
+  if (!genreIds || genreIds.length === 0) return [];
+  const data = await animeService.getByGenre(genreIds[0], 1);
+  const raw = Array.isArray(data?.data) ? data.data : [];
+  return raw.slice(0, PER_PROVIDER_FETCH).map((a) => ({
+    workId: String(a.mal_id),
+    workType: 'anime',
+    title: a.title_english ?? a.title ?? '',
+    posterUrl: a.images?.jpg?.large_image_url ?? null,
+    releaseDate: typeof a.aired?.from === 'string' ? a.aired.from.slice(0, 10) : null,
+    voteAverage: typeof a.score === 'number' ? a.score : null,
+  }));
+}
+
+async function fetchBookCandidates(moodEntry) {
+  const subject = moodEntry.bookSubject;
+  if (!subject) return [];
+  const data = await booksService.getBySubject(subject);
+  const raw = Array.isArray(data?.items) ? data.items : [];
+  return raw.slice(0, PER_PROVIDER_FETCH).map((b) => {
+    const v = b.volumeInfo ?? {};
+    const img = v.imageLinks ?? null;
+    const posterUrl =
+      (img?.large ?? img?.medium ?? img?.thumbnail ?? img?.smallThumbnail ?? null)
+        ?.replace(/^http:\/\//, 'https://') ?? null;
+    return {
+      workId: String(b.id),
+      workType: 'book',
+      title: v.title ?? '',
+      posterUrl,
+      releaseDate: typeof v.publishedDate === 'string' ? v.publishedDate : null,
+      voteAverage: typeof v.averageRating === 'number' ? v.averageRating : null,
+    };
+  });
+}
+
+// ───────────────────────────────────────────────────────────────
+// Controller
+// ───────────────────────────────────────────────────────────────
+
+const fetcherByWorkType = {
+  movie: (moodEntry, userId) => fetchMovieCandidates(moodEntry, userId),
+  tv:    (moodEntry)         => fetchTvCandidates(moodEntry),
+  anime: (moodEntry)         => fetchAnimeCandidates(moodEntry),
+  book:  (moodEntry)         => fetchBookCandidates(moodEntry),
+};
 
 export async function getMoodRecommendation(req, res, next) {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
-    const { mood } = req.body;
+    const { mood, workType } = req.body;
     const userId = req.user._id;
-    const { label: moodLabel, genreIds: moodGenreIds } = MOODS[mood];
+    const moodEntry = moodMap[mood];
 
-    const [favoriteGenres, engagedIds] = await Promise.all([
-      getUserFavoriteGenres(userId),
-      getUserEngagedIds(userId),
-    ]);
-
-    const intersection = moodGenreIds.filter((id) => favoriteGenres.includes(id));
-    const targetGenreIds = intersection.length > 0 ? intersection : moodGenreIds;
-    const usedFavorites = intersection.length > 0;
-
-    let candidates = await discoverPage(targetGenreIds, 1);
-    let filtered = candidates.filter((m) => !engagedIds.has(m.id));
-
-    if (filtered.length === 0) {
-      candidates = await discoverPage(targetGenreIds, 2);
-      filtered = candidates.filter((m) => !engagedIds.has(m.id));
+    let candidates;
+    try {
+      candidates = await fetcherByWorkType[workType](moodEntry, userId);
+    } catch (err) {
+      // Provider-side failure (429, 5xx, network). Return 200 with an
+      // error marker so the frontend can render the empty state without
+      // treating it as a client bug.
+      console.warn(
+        `[recommend] provider "${workType}" failed for mood "${mood}" — `
+        + `returning empty: ${err?.message ?? err}`
+      );
+      return res.json({ items: [], error: 'provider_failed' });
     }
 
-    if (filtered.length === 0) {
-      return res.json({
-        empty: true,
-        message: "You've seen everything in this mood! Try a different mood.",
-      });
-    }
+    // Rank within the single provider's candidate pool. Items with a null
+    // percentile (e.g. books without averageRating) drop out here.
+    const ranked = percentileRankWithinProvider(candidates, 'voteAverage')
+      .filter((item) => item._percentileRank !== null);
 
-    const pick = filtered[Math.floor(Math.random() * filtered.length)];
-    const reasoning = buildReasoning(moodLabel, favoriteGenres, moodGenreIds, usedFavorites);
-
-    res.json({
-      empty: false,
-      movie: {
-        tmdbId: pick.id,
-        title: pick.title,
-        overview: pick.overview,
-        posterPath: pick.poster_path,
-        releaseDate: pick.release_date,
-        voteAverage: pick.vote_average,
-        genreIds: pick.genre_ids ?? [],
-      },
-      reasoning,
+    ranked.sort((a, b) => {
+      if (b._percentileRank !== a._percentileRank) {
+        return b._percentileRank - a._percentileRank;
+      }
+      return (b.voteAverage ?? 0) - (a.voteAverage ?? 0);
     });
+
+    // App-wide wire shape: snake_case TMDB-style keys + `id`. The recommender
+    // is the one endpoint that used to emit camelCase + `workId`; normalizing
+    // here means MovieCard reads the response directly with no boundary mapper.
+    const top = ranked.slice(0, TARGET_RESULTS).map((item) => ({
+      id: item.workId,
+      workType: item.workType,
+      title: item.title,
+      poster_url: item.posterUrl,
+      release_date: item.releaseDate,
+      vote_average: item.voteAverage,
+      percentile_rank: item._percentileRank,
+    }));
+
+    console.log(
+      `[recommend] mood="${mood}" workType="${workType}" returned ${top.length} items`
+    );
+
+    res.json({ items: top });
   } catch (err) {
     next(err);
   }

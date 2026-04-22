@@ -12,6 +12,7 @@ export const env = {
   GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL,
   TMDB_API_KEY: process.env.TMDB_API_KEY,
   TMDB_BASE_URL: process.env.TMDB_BASE_URL || 'https://api.themoviedb.org/3',
+  GOOGLE_BOOKS_API_KEY: process.env.GOOGLE_BOOKS_API_KEY,
   CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
   FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:5173',
 };

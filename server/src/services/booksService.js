@@ -1,11 +1,24 @@
 import axios from 'axios';
+import { env } from '../config/env.js';
 
 const BASE_URL = 'https://www.googleapis.com/books/v1';
 const MAX_RESULTS = 20;
 
 class BooksService {
   constructor() {
-    this.client = axios.create({ baseURL: BASE_URL });
+    const apiKey = env.GOOGLE_BOOKS_API_KEY;
+    // Attach the key as a default axios param so it flows into every
+    // outbound query. With a key, the daily quota jumps from the 1000-req
+    // anonymous cap to the project's configured limit.
+    this.client = axios.create({
+      baseURL: BASE_URL,
+      params: apiKey ? { key: apiKey } : {},
+    });
+    if (apiKey) {
+      console.log('[books] Google Books authenticated');
+    } else {
+      console.warn('[books] Google Books API key not set — using anonymous quota (1000 req/day)');
+    }
   }
 
   async _get(path, params = {}) {
@@ -37,6 +50,14 @@ class BooksService {
 
   search(query) {
     return this._get('/volumes', { q: query, maxResults: MAX_RESULTS });
+  }
+
+  getBySubject(subject) {
+    return this._get('/volumes', {
+      q: `subject:${subject}`,
+      orderBy: 'relevance',
+      maxResults: MAX_RESULTS,
+    });
   }
 
   getDetails(volumeId) {

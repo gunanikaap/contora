@@ -32,3 +32,4 @@ Thumbs.db
 # Misc
 coverage/
 .nyc_output/
+.phase5_token

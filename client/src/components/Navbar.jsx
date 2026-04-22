@@ -1,5 +1,69 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+
+const BROWSE_ITEMS = [
+  { to: '/movies', label: 'Movies' },
+  { to: '/tv',     label: 'TV' },
+  { to: '/anime',  label: 'Anime' },
+  { to: '/books',  label: 'Books' },
+];
+
+function BrowseDropdown() {
+  const [isOpen, setIsOpen] = useState(false);
+  const wrapperRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    function handleClickOutside(event) {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    }
+    function handleEscape(event) {
+      if (event.key === 'Escape') setIsOpen(false);
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isOpen]);
+
+  return (
+    <div ref={wrapperRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setIsOpen((v) => !v)}
+        aria-expanded={isOpen}
+        aria-haspopup="menu"
+        className="text-gray-300 hover:text-white transition-colors flex items-center gap-1"
+      >
+        Browse
+        <span className={`text-xs transition-transform ${isOpen ? 'rotate-180' : ''}`}>▾</span>
+      </button>
+      {isOpen && (
+        <div
+          role="menu"
+          className="absolute right-0 mt-2 w-40 bg-gray-950 border border-gray-800 rounded-lg shadow-lg overflow-hidden z-20"
+        >
+          {BROWSE_ITEMS.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              role="menuitem"
+              onClick={() => setIsOpen(false)}
+              className="block w-full px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -11,17 +75,9 @@ export default function Navbar() {
       </Link>
 
       <div className="flex items-center gap-4 text-sm">
+        <BrowseDropdown />
         <Link to="/search" className="text-gray-300 hover:text-white transition-colors">
           Search
-        </Link>
-        <Link to="/tv" className="text-gray-300 hover:text-white transition-colors">
-          TV
-        </Link>
-        <Link to="/anime" className="text-gray-300 hover:text-white transition-colors">
-          Anime
-        </Link>
-        <Link to="/books" className="text-gray-300 hover:text-white transition-colors">
-          Books
         </Link>
         {user ? (
           <>

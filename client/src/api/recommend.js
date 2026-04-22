@@ -1,7 +1,7 @@
 import apiClient from './client.js';
 
 export const recommendApi = {
-  getMood(mood) {
-    return apiClient.post('/recommend', { mood });
+  getRecommendation({ mood, workType }) {
+    return apiClient.post('/recommend', { mood, workType });
   },
 };
