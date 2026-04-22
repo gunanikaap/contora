@@ -7,6 +7,7 @@ import { useWorkStatus } from '../hooks/useWorkStatus.js';
 import RatingStars from '../components/RatingStars.jsx';
 import WatchedButton from '../components/WatchedButton.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import QuotesSection from '../components/QuotesSection.jsx';
 import WatchProviders from '../components/WatchProviders.jsx';
 import { pickCertification, isAdultRating } from '../utils/certification.js';
 
@@ -280,6 +281,8 @@ export default function TVDetails() {
             </div>
           )}
         </div>
+
+        <QuotesSection workType="tv" workId={tvId} />
 
         {/* Trailer */}
         {trailer && (

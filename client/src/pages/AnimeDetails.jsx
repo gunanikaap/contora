@@ -7,6 +7,7 @@ import { useWorkStatus } from '../hooks/useWorkStatus.js';
 import RatingStars from '../components/RatingStars.jsx';
 import WatchedButton from '../components/WatchedButton.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import QuotesSection from '../components/QuotesSection.jsx';
 import AnimeStreamingLinks from '../components/AnimeStreamingLinks.jsx';
 import { pickCertification } from '../utils/certification.js';
 
@@ -276,6 +277,8 @@ export default function AnimeDetails() {
             </div>
           )}
         </div>
+
+        <QuotesSection workType="anime" workId={animeId} />
 
         {/* Trailer — suppressed when videos array is empty */}
         {trailer && (

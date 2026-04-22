@@ -9,6 +9,7 @@ import tvRoutes from './src/routes/tvRoutes.js';
 import animeRoutes from './src/routes/animeRoutes.js';
 import booksRoutes from './src/routes/booksRoutes.js';
 import ratingRoutes from './src/routes/ratingRoutes.js';
+import quoteRoutes from './src/routes/quoteRoutes.js';
 import savedRoutes from './src/routes/savedRoutes.js';
 import consumedRoutes from './src/routes/consumedRoutes.js';
 import watchlistRoutes from './src/routes/watchlistRoutes.js';
@@ -33,6 +34,7 @@ app.use('/api/tv', tvRoutes);
 app.use('/api/anime', animeRoutes);
 app.use('/api/books', booksRoutes);
 app.use('/api/ratings', ratingRoutes);
+app.use('/api/quotes', quoteRoutes);
 
 // New canonical routes (Phase 1+)
 app.use('/api/saved', savedRoutes);

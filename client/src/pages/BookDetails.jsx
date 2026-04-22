@@ -7,6 +7,7 @@ import { useWorkStatus } from '../hooks/useWorkStatus.js';
 import RatingStars from '../components/RatingStars.jsx';
 import WatchedButton from '../components/WatchedButton.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import QuotesSection from '../components/QuotesSection.jsx';
 import BookWhereToRead from '../components/BookWhereToRead.jsx';
 import { consumeLabel } from '../utils/consumeLabel.js';
 
@@ -243,6 +244,8 @@ export default function BookDetails() {
             </div>
           )}
         </div>
+
+        <QuotesSection workType="book" workId={volumeId} />
       </div>
 
       <ConfirmDialog
