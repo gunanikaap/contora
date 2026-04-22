@@ -28,4 +28,8 @@ export const tvApi = {
   getDetails(tvId) {
     return apiClient.get(`/tv/${tvId}`);
   },
+
+  getSimilar(tvId) {
+    return apiClient.get(`/tv/${tvId}/similar`);
+  },
 };

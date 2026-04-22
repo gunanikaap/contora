@@ -16,4 +16,8 @@ export const booksApi = {
   getDetails(volumeId) {
     return apiClient.get(`/books/${volumeId}`);
   },
+
+  getSimilar(volumeId) {
+    return apiClient.get(`/books/${volumeId}/similar`);
+  },
 };

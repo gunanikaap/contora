@@ -20,4 +20,8 @@ export const moviesApi = {
   getDetails(movieId) {
     return apiClient.get(`/movies/${movieId}`);
   },
+
+  getSimilar(movieId) {
+    return apiClient.get(`/movies/${movieId}/similar`);
+  },
 };

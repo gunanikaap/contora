@@ -58,6 +58,14 @@ class TmdbService {
     return this._get(`/movie/${movieId}/release_dates`);
   }
 
+  getRecommendations(movieId) {
+    return this._get(`/movie/${movieId}/recommendations`);
+  }
+
+  getTvRecommendations(tvId) {
+    return this._get(`/tv/${tvId}/recommendations`);
+  }
+
   discoverByGenres({ genreIds, page = 1, minVoteCount = 100 }) {
     return this._get('/discover/movie', {
       with_genres: genreIds.join(','),

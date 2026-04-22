@@ -75,3 +75,23 @@ export async function getAnimeDetails(req, res, next) {
     next(err);
   }
 }
+
+export async function getAnimeSimilar(req, res) {
+  const { animeId } = req.params;
+  let raw;
+  try {
+    raw = await animeService.getRecommendations(animeId);
+  } catch (err) {
+    console.warn('[anime/similar] upstream error:', err.message);
+    return res.json({ items: [] });
+  }
+  // Jikan wraps each recommendation as {entry, votes, url}. Unwrap the
+  // entry and run it through normalizeAnime so shape matches list endpoints.
+  const entries = Array.isArray(raw?.data) ? raw.data : [];
+  const items = entries
+    .slice(0, 6)
+    .map((rec) => normalizeAnime(rec?.entry))
+    .filter(Boolean)
+    .map((item) => ({ ...item, workType: 'anime' }));
+  res.json({ items });
+}

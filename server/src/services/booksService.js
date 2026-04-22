@@ -60,6 +60,14 @@ class BooksService {
     });
   }
 
+  getByAuthor(author) {
+    return this._get('/volumes', {
+      q: `inauthor:"${author}"`,
+      orderBy: 'relevance',
+      maxResults: MAX_RESULTS,
+    });
+  }
+
   getDetails(volumeId) {
     return this._get(`/volumes/${encodeURIComponent(volumeId)}`);
   }

@@ -60,3 +60,17 @@ export async function getGenres(req, res, next) {
     next(err);
   }
 }
+
+export async function getMovieSimilar(req, res) {
+  const { movieId } = req.params;
+  let data;
+  try {
+    data = await tmdbService.getRecommendations(movieId);
+  } catch (err) {
+    console.warn('[movies/similar] upstream error:', err.message);
+    return res.json({ items: [] });
+  }
+  const results = Array.isArray(data?.results) ? data.results : [];
+  const items = results.slice(0, 6).map((r) => ({ ...r, workType: 'movie' }));
+  res.json({ items });
+}

@@ -104,3 +104,17 @@ export async function getProviders(req, res, next) {
     next(err);
   }
 }
+
+export async function getTvSimilar(req, res) {
+  const { tvId } = req.params;
+  let data;
+  try {
+    data = await tmdbService.getTvRecommendations(tvId);
+  } catch (err) {
+    console.warn('[tv/similar] upstream error:', err.message);
+    return res.json({ items: [] });
+  }
+  const results = Array.isArray(data?.results) ? data.results : [];
+  const items = results.slice(0, 6).map((r) => ({ ...r, workType: 'tv' }));
+  res.json({ items });
+}

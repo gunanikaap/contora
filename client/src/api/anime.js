@@ -24,4 +24,8 @@ export const animeApi = {
   getDetails(animeId) {
     return apiClient.get(`/anime/${animeId}`);
   },
+
+  getSimilar(animeId) {
+    return apiClient.get(`/anime/${animeId}/similar`);
+  },
 };

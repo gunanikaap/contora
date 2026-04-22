@@ -84,6 +84,10 @@ class AnimeService {
     return this._get(`/anime/${animeId}/full`);
   }
 
+  getRecommendations(animeId) {
+    return this._get(`/anime/${animeId}/recommendations`);
+  }
+
   async getGenres() {
     if (this._genreCache) return this._genreCache;
     const data = await this._get('/genres/anime');

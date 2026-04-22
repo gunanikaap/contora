@@ -9,6 +9,7 @@ import RatingNoteField from '../components/RatingNoteField.jsx';
 import WatchedButton from '../components/WatchedButton.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
+import SimilarWorks from '../components/SimilarWorks.jsx';
 import AnimeStreamingLinks from '../components/AnimeStreamingLinks.jsx';
 import { pickCertification } from '../utils/certification.js';
 import { estimateRuntime } from '../utils/runtime.js';
@@ -292,6 +293,8 @@ export default function AnimeDetails() {
         </div>
 
         <QuotesSection workType="anime" workId={animeId} />
+
+        <SimilarWorks workType="anime" workId={animeId} />
 
         {/* Trailer — suppressed when videos array is empty */}
         {trailer && (

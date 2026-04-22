@@ -9,6 +9,7 @@ import RatingNoteField from '../components/RatingNoteField.jsx';
 import WatchedButton from '../components/WatchedButton.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
+import SimilarWorks from '../components/SimilarWorks.jsx';
 import WatchProviders from '../components/WatchProviders.jsx';
 import { pickCertification, isAdultRating } from '../utils/certification.js';
 import { estimateRuntime } from '../utils/runtime.js';
@@ -296,6 +297,8 @@ export default function TVDetails() {
         </div>
 
         <QuotesSection workType="tv" workId={tvId} />
+
+        <SimilarWorks workType="tv" workId={tvId} />
 
         {/* Trailer */}
         {trailer && (
