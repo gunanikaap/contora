@@ -41,6 +41,7 @@ export function normalizeAnime(raw) {
     vote_average: typeof raw.score === 'number' ? raw.score : null,
     vote_count: typeof raw.scored_by === 'number' ? raw.scored_by : 0,
     episodes: raw.episodes ?? null,
+    duration: raw.duration ?? null,
     status: raw.status ?? null,
     genres: Array.isArray(raw.genres) ? raw.genres : [],
     studios: Array.isArray(raw.studios) ? raw.studios : [],

@@ -10,6 +10,7 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import WatchProviders from '../components/WatchProviders.jsx';
 import { pickCertification, isAdultRating } from '../utils/certification.js';
+import { estimateRuntime } from '../utils/runtime.js';
 
 const IMG_BASE = 'https://image.tmdb.org/t/p/';
 
@@ -32,7 +33,12 @@ export default function TVDetails() {
     // Deliberate: map tv.name → title and tv.first_air_date → releaseDate so
     // SavedForLater / Consumed / Rating documents share one snapshot shape
     // across work types. No second migration, no field rename.
-    return { title: tv.name, posterPath: tv.poster_path, releaseDate: tv.first_air_date };
+    return {
+      title: tv.name,
+      posterPath: tv.poster_path,
+      releaseDate: tv.first_air_date,
+      runtime: estimateRuntime('tv', tv),
+    };
   }
 
   useEffect(() => {

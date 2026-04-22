@@ -10,6 +10,7 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import BookWhereToRead from '../components/BookWhereToRead.jsx';
 import { consumeLabel } from '../utils/consumeLabel.js';
+import { estimateRuntime } from '../utils/runtime.js';
 
 export default function BookDetails() {
   const { volumeId } = useParams();
@@ -29,7 +30,12 @@ export default function BookDetails() {
     if (!book) return {};
     // posterPath carries a full URL here (Google Books image CDN, https-rewritten).
     // List pages detect the http/https prefix and skip the TMDB CDN prefix.
-    return { title: book.title, posterPath: book.poster_url, releaseDate: book.release_date };
+    return {
+      title: book.title,
+      posterPath: book.poster_url,
+      releaseDate: book.release_date,
+      runtime: estimateRuntime('book', book),
+    };
   }
 
   useEffect(() => {

@@ -14,6 +14,7 @@ const consumedSchema = new mongoose.Schema(
       title: String,
       posterPath: String,
       releaseDate: String,
+      runtime: { type: Number, default: null },
     },
   },
   { timestamps: true }

@@ -10,6 +10,7 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import AnimeStreamingLinks from '../components/AnimeStreamingLinks.jsx';
 import { pickCertification } from '../utils/certification.js';
+import { estimateRuntime } from '../utils/runtime.js';
 
 // Jikan returns one global rating; the provider stores it under iso_3166_1: 'US'
 // so pickCertification finds it with a single code path.
@@ -32,7 +33,12 @@ export default function AnimeDetails() {
     if (!anime) return {};
     // posterPath carries a full URL here (Jikan poster_url). List pages detect
     // the http prefix and skip the TMDB CDN prefix when rendering.
-    return { title: anime.title, posterPath: anime.poster_url, releaseDate: anime.release_date };
+    return {
+      title: anime.title,
+      posterPath: anime.poster_url,
+      releaseDate: anime.release_date,
+      runtime: estimateRuntime('anime', anime),
+    };
   }
 
   useEffect(() => {

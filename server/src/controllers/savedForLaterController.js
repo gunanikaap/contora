@@ -6,6 +6,10 @@ export const addToSavedValidation = [
   body('workType')
     .isIn(['movie', 'tv', 'anime', 'book'])
     .withMessage('workType must be one of: movie, tv, anime, book'),
+  body('movieSnapshot.runtime')
+    .optional({ nullable: true })
+    .isInt({ min: 0 })
+    .withMessage('movieSnapshot.runtime must be a non-negative integer'),
 ];
 
 export async function getMyList(req, res, next) {

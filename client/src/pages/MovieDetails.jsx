@@ -11,6 +11,7 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import WatchProviders from '../components/WatchProviders.jsx';
 import { pickCertification, isAdultRating } from '../utils/certification.js';
+import { estimateRuntime } from '../utils/runtime.js';
 
 const IMG_BASE = 'https://image.tmdb.org/t/p/';
 
@@ -31,7 +32,12 @@ export default function MovieDetails() {
 
   function buildSnapshot() {
     if (!movie) return {};
-    return { title: movie.title, posterPath: movie.poster_path, releaseDate: movie.release_date };
+    return {
+      title: movie.title,
+      posterPath: movie.poster_path,
+      releaseDate: movie.release_date,
+      runtime: estimateRuntime('movie', movie),
+    };
   }
 
   useEffect(() => {

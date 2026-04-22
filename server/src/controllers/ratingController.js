@@ -8,6 +8,10 @@ import savedForLaterRepository from '../repositories/savedForLaterRepository.js'
 export const rateMovieValidation = [
   body('value').isInt({ min: 1, max: 5 }).withMessage('value must be 1–5'),
   body('movieSnapshot.title').notEmpty().withMessage('movieSnapshot.title is required'),
+  body('movieSnapshot.runtime')
+    .optional({ nullable: true })
+    .isInt({ min: 0 })
+    .withMessage('movieSnapshot.runtime must be a non-negative integer'),
 ];
 
 function resolveWork(body) {
