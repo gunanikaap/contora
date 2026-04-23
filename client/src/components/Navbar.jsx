@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+import Button from './ui/Button.jsx';
+import Avatar from './ui/Avatar.jsx';
 
 const BROWSE_ITEMS = [
   { to: '/movies', label: 'Movies' },
@@ -8,6 +10,12 @@ const BROWSE_ITEMS = [
   { to: '/anime',  label: 'Anime' },
   { to: '/books',  label: 'Books' },
 ];
+
+function navLinkClass({ isActive }) {
+  return isActive
+    ? 'font-body text-[14px] text-prose-primary border-b border-lavender pb-[2px] transition-colors duration-200'
+    : 'font-body text-[14px] text-prose-secondary hover:text-prose-primary transition-colors duration-200';
+}
 
 function BrowseDropdown() {
   const [isOpen, setIsOpen] = useState(false);
@@ -38,15 +46,17 @@ function BrowseDropdown() {
         onClick={() => setIsOpen((v) => !v)}
         aria-expanded={isOpen}
         aria-haspopup="menu"
-        className="text-gray-300 hover:text-white transition-colors flex items-center gap-1"
+        className="font-body text-[14px] text-prose-secondary hover:text-prose-primary transition-colors duration-200 flex items-center gap-1"
       >
         Browse
-        <span className={`text-xs transition-transform ${isOpen ? 'rotate-180' : ''}`}>▾</span>
+        <span className={`text-xs transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}>
+          ▾
+        </span>
       </button>
       {isOpen && (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-40 bg-gray-950 border border-gray-800 rounded-lg shadow-lg overflow-hidden z-20"
+          className="absolute right-0 mt-3 w-44 bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden z-20"
         >
           {BROWSE_ITEMS.map((item) => (
             <Link
@@ -54,7 +64,7 @@ function BrowseDropdown() {
               to={item.to}
               role="menuitem"
               onClick={() => setIsOpen(false)}
-              className="block w-full px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+              className="block w-full px-4 py-2 font-body text-[14px] text-prose-secondary hover:bg-bg-hover hover:text-prose-primary transition-colors duration-200"
             >
               {item.label}
             </Link>
@@ -69,59 +79,56 @@ export default function Navbar() {
   const { user, logout } = useAuth();
 
   return (
-    <nav className="bg-gray-900 border-b border-gray-800 px-6 py-3 flex items-center justify-between">
-      <Link to="/" className="text-xl font-bold text-white tracking-tight hover:text-indigo-400 transition-colors">
-        CineVerse
+    <nav className="sticky top-0 z-30 backdrop-blur-[10px] bg-bg-deep/70 border-b-[0.5px] border-border-subtle px-6 py-3 flex items-center justify-between">
+      <Link
+        to="/"
+        className="font-display font-normal text-[26px] text-prose-primary tracking-[-0.01em] hover:text-lavender transition-colors duration-200"
+      >
+        CineVerse<span className="text-cyan-accent italic font-display">.</span>
       </Link>
 
-      <div className="flex items-center gap-4 text-sm">
+      <div className="flex items-center gap-6">
         <BrowseDropdown />
-        <Link to="/search" className="text-gray-300 hover:text-white transition-colors">
-          Search
-        </Link>
+        <NavLink to="/search" className={navLinkClass}>Search</NavLink>
         {user ? (
           <>
-            <Link to="/watchlist" className="text-gray-300 hover:text-white transition-colors">
-              Watchlist
-            </Link>
-            <Link to="/watched" className="text-gray-300 hover:text-white transition-colors">
-              Watched
-            </Link>
-            <Link to="/surprise" className="text-gray-300 hover:text-white transition-colors">
-              Surprise Me
-            </Link>
-            <Link to="/my-ratings" className="text-gray-300 hover:text-white transition-colors">
-              My Ratings
-            </Link>
-            <Link to="/profile" className="flex items-center gap-2 text-gray-300 hover:text-white transition-colors">
-              {user.avatar && (
-                <img src={user.avatar} alt={user.username} className="w-6 h-6 rounded-full" />
-              )}
-              {user.username}
-            </Link>
-            {user.role === 'admin' && (
-              <Link to="/admin" className="text-indigo-400 hover:text-indigo-300 transition-colors font-medium">
-                Admin
-              </Link>
-            )}
-            <button
-              onClick={logout}
-              className="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded transition-colors"
+            <NavLink to="/watchlist" className={navLinkClass}>Watchlist</NavLink>
+            <NavLink to="/watched" className={navLinkClass}>Watched</NavLink>
+            <NavLink to="/surprise" className={navLinkClass}>Surprise Me</NavLink>
+            <NavLink to="/my-ratings" className={navLinkClass}>My Ratings</NavLink>
+            <NavLink
+              to="/profile"
+              className={({ isActive }) =>
+                `flex items-center gap-2 font-body text-[14px] transition-colors duration-200 ${
+                  isActive ? 'text-prose-primary' : 'text-prose-secondary hover:text-prose-primary'
+                }`
+              }
             >
+              <Avatar src={user.avatar} initials={user.username} size="sm" interactive />
+              <span>{user.username}</span>
+            </NavLink>
+            {user.role === 'admin' && (
+              <NavLink
+                to="/admin"
+                className={({ isActive }) =>
+                  `font-body text-[14px] font-medium transition-colors duration-200 ${
+                    isActive ? 'text-lavender' : 'text-lavender/80 hover:text-lavender'
+                  }`
+                }
+              >
+                Admin
+              </NavLink>
+            )}
+            <Button onClick={logout} variant="secondary" size="sm">
               Logout
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            <Link to="/login" className="text-gray-300 hover:text-white transition-colors">
-              Login
-            </Link>
-            <Link
-              to="/register"
-              className="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded transition-colors"
-            >
+            <NavLink to="/login" className={navLinkClass}>Login</NavLink>
+            <Button as={Link} to="/register" variant="primary" size="sm">
               Register
-            </Link>
+            </Button>
           </>
         )}
       </div>

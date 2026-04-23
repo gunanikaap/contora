@@ -6,10 +6,12 @@ import { animeApi } from '../api/anime.js';
 import { booksApi } from '../api/books.js';
 import { statsApi } from '../api/stats.js';
 import { useAuth } from '../hooks/useAuth.js';
-import MovieGrid from '../components/MovieGrid.jsx';
-import MonthTracker from '../components/MonthTracker.jsx';
+import Button from '../components/ui/Button.jsx';
+import ChipType from '../components/ui/ChipType.jsx';
+import StarRating from '../components/ui/StarRating.jsx';
 
 const MAX_ITEMS = 24;
+const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
 function currentMonthKey() {
   const now = new Date();
@@ -20,13 +22,17 @@ function currentMonthKey() {
 
 const PROVIDER_LABELS = ['movie', 'tv', 'anime', 'book'];
 
+const TRACKER_CELLS = [
+  { key: 'movie', icon: '🎬', label: 'Films' },
+  { key: 'tv',    icon: '📺', label: 'Series' },
+  { key: 'anime', icon: '🎌', label: 'Anime' },
+  { key: 'book',  icon: '📖', label: 'Books' },
+];
+
 function tagWorkType(list, workType) {
   return list.map((item) => ({ ...item, workType }));
 }
 
-// Round-robin across N lists. First pass picks index 0 from each list, then
-// index 1, etc. Lists that have run out are skipped in later passes, so
-// uneven lengths degrade gracefully rather than stalling.
 function interleave(lists) {
   const out = [];
   const lens = lists.map((l) => l.length);
@@ -43,9 +49,106 @@ function extractList(result, providerIndex) {
   if (result.status !== 'fulfilled') return null;
   const payload = result.value?.data;
   if (!payload) return [];
-  if (providerIndex === 2) return Array.isArray(payload.data)    ? payload.data    : [];
-  if (providerIndex === 3) return Array.isArray(payload.items)   ? payload.items   : [];
+  if (providerIndex === 2) return Array.isArray(payload.data) ? payload.data : [];
+  if (providerIndex === 3) return Array.isArray(payload.items) ? payload.items : [];
   return Array.isArray(payload.results) ? payload.results : [];
+}
+
+function workTypeToChip(workType) {
+  return workType === 'movie' ? 'film' : workType;
+}
+
+function detailPath(workType, id) {
+  if (workType === 'book') return `/books/${id}`;
+  if (workType === 'anime') return `/anime/${id}`;
+  if (workType === 'tv') return `/tv/${id}`;
+  return `/movies/${id}`;
+}
+
+function TrendingCard({ item }) {
+  const workType = item.workType ?? 'movie';
+  const title = item.title ?? item.name ?? item.title_english ?? '';
+  const dateStr = item.release_date ?? item.first_air_date ?? item.aired?.from;
+  const year = typeof dateStr === 'string' ? dateStr.slice(0, 4) : null;
+  const rawRating = typeof item.vote_average === 'number' ? item.vote_average : null;
+  const ratingLabel = rawRating ? rawRating.toFixed(1) : null;
+  const stars = rawRating ? Math.max(0, Math.min(5, Math.round(rawRating / 2))) : 0;
+  const to = detailPath(workType, item.id);
+  const posterSrc = item.poster_url
+    ?? (item.poster_path ? `${TMDB_IMG_BASE}${item.poster_path}` : null);
+
+  return (
+    <Link
+      to={to}
+      className="group block bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted"
+    >
+      {posterSrc ? (
+        <img
+          src={posterSrc}
+          alt={title}
+          className="w-full aspect-[2/3] object-cover"
+          loading="lazy"
+        />
+      ) : (
+        <div className="w-full aspect-[2/3] bg-bg-elevated flex items-center justify-center text-prose-muted text-[12px] font-body">
+          No poster
+        </div>
+      )}
+      <div className="p-4 md:p-3 space-y-2">
+        <ChipType type={workTypeToChip(workType)} />
+        <p className="font-display text-[16px] leading-[1.25] text-prose-primary line-clamp-2">
+          {title}
+        </p>
+        <p className="text-[12px] text-prose-tertiary font-body">{year ?? '—'}</p>
+        {ratingLabel && (
+          <div className="flex items-center gap-2 pt-1">
+            <StarRating value={stars} size="sm" readOnly />
+            <span className="text-[12px] text-prose-secondary font-body">{ratingLabel}</span>
+          </div>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+function MonthlyTrackerCard({ month }) {
+  return (
+    <div className="bg-bg-surface border-[0.5px] border-border-subtle rounded-2xl p-6">
+      <div className="mb-6">
+        <h3 className="font-display italic text-h4 text-prose-primary">{month.label}</h3>
+        <p className="text-body text-prose-secondary mt-1 font-display italic">
+          An ordinary {month.label.split(' ')[0]}, beautifully spent.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-[2px] bg-border-subtle rounded-lg overflow-hidden">
+        {TRACKER_CELLS.map((cell) => {
+          const count = month.counts?.[cell.key] ?? 0;
+          const numeralColor = count === 0 ? 'text-prose-muted' : 'text-prose-primary';
+          return (
+            <div key={cell.key} className="bg-bg-surface px-3 py-5 text-center">
+              <div className="text-lg mb-1.5 opacity-60">{cell.icon}</div>
+              <div
+                className={`font-display font-light text-[34px] leading-none mb-1.5 ${numeralColor}`}
+              >
+                {count}
+              </div>
+              <div className="text-[12px] md:text-micro text-prose-secondary uppercase tracking-[0.08em] font-body font-medium">
+                {cell.label}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <Link
+        to="/stats"
+        className="text-[14px] text-lavender hover:text-lavender-hover font-body inline-block mt-5 transition-colors duration-200"
+      >
+        → View full tracker
+      </Link>
+    </div>
+  );
 }
 
 export default function Home() {
@@ -117,63 +220,72 @@ export default function Home() {
   }, [fetchAll]);
 
   return (
-    <div className="bg-gray-950 min-h-screen text-gray-100">
-      <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-10">
-        <div className="text-center space-y-2">
-          <h1 className="text-4xl font-bold tracking-tight">CineVerse</h1>
-          <p className="text-gray-400">Discover movies, TV, anime, and books</p>
-        </div>
+    <div className="max-w-[1200px] mx-auto px-5 md:px-8">
+      {/* Hero */}
+      <section className="py-12 md:py-16">
+        <p className="text-[12px] text-cyan-accent uppercase tracking-[0.2em] font-body font-medium mb-6">
+          A library of your own
+        </p>
+        <h1 className="font-display font-light text-[36px] md:text-display-l tracking-[-0.01em] text-prose-primary mb-6 leading-[1.05]">
+          Stories collected,{' '}
+          <em className="not-italic font-display italic text-lavender">deliberately remembered.</em>
+        </h1>
+        <p className="text-body text-prose-secondary max-w-[560px] font-body">
+          Track what you watch, what you read, and what stays with you. No follower counts, no recommendations — just your record.
+        </p>
+      </section>
 
-        {user && currentMonth && (
-          <div className="space-y-2 max-w-2xl mx-auto">
-            <MonthTracker label={currentMonth.label} counts={currentMonth.counts} />
-            <Link
-              to="/stats"
-              className="text-sm text-indigo-400 hover:text-indigo-300 inline-block"
-            >
-              → View full tracker
-            </Link>
+      {/* Monthly tracker */}
+      {user && currentMonth && (
+        <section className="mb-12">
+          <MonthlyTrackerCard month={currentMonth} />
+        </section>
+      )}
+
+      {/* Trending */}
+      <section className="pb-16">
+        <header className="mb-8">
+          {/* NOTE: inline h2 at 26px because DESIGN_SYSTEM.md §3.2 specifies
+              text-h2 = 34px which proved too large during Phase 3 review.
+              Do not alter SectionHeader.jsx; the scale update belongs in a
+              DESIGN_SYSTEM.md amendment after Phase 3 validates. */}
+          <h2 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+            Trending across CineVerse
+          </h2>
+        </header>
+
+        {loading && (
+          <p className="text-prose-tertiary text-center py-16 font-body italic">
+            Loading…
+          </p>
+        )}
+
+        {!loading && allFailed && (
+          <div className="text-center py-16 space-y-4">
+            <p className="text-state-danger font-body">
+              Could not load trending content right now.
+            </p>
+            <Button onClick={fetchAll} variant="primary" size="md">
+              Retry
+            </Button>
           </div>
         )}
 
-        <div className="space-y-4">
-          <div className="space-y-1">
-            <h2 className="text-xl font-semibold text-gray-200">Trending across CineVerse</h2>
-            <p className="text-sm text-gray-500">
-              What's hot across movies, TV, anime, and books
-            </p>
-          </div>
-
-          {loading && (
-            <div className="flex justify-center py-16 text-gray-400">
-              Loading CineVerse...
+        {!loading && !allFailed && (
+          <>
+            {failedProviders.length > 0 && (
+              <p className="text-[12px] text-prose-tertiary mb-4 font-body">
+                Some sources are unavailable right now ({failedProviders.join(', ')}).
+              </p>
+            )}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5">
+              {items.map((item) => (
+                <TrendingCard key={`${item.workType}:${item.id}`} item={item} />
+              ))}
             </div>
-          )}
-
-          {!loading && allFailed && (
-            <div className="text-center py-16 space-y-3">
-              <p className="text-red-400">Could not load trending content right now.</p>
-              <button
-                onClick={fetchAll}
-                className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded transition-colors"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
-          {!loading && !allFailed && (
-            <>
-              {failedProviders.length > 0 && (
-                <p className="text-xs text-gray-500">
-                  Some sources are unavailable right now ({failedProviders.join(', ')}).
-                </p>
-              )}
-              <MovieGrid movies={items} />
-            </>
-          )}
-        </div>
-      </div>
+          </>
+        )}
+      </section>
     </div>
   );
 }
