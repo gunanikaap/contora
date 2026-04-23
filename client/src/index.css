@@ -1,3 +1,57 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  /* Backgrounds */
+  --color-bg-deep: #0A0B14;
+  --color-bg-surface: #141629;
+  --color-bg-elevated: #1E2749;
+  --color-bg-hover: #252E54;
+
+  /* Borders */
+  --color-border-subtle: #2A2F4A;
+  --color-border-muted: #3A3F5F;
+
+  /* Text */
+  --color-text-primary: #E4DFFF;
+  --color-text-secondary: #9D9DB8;
+  --color-text-tertiary: #6B6B85;
+  --color-text-muted: #4D4D66;
+
+  /* Accents */
+  --color-lavender: #A98CE6;
+  --color-lavender-hover: #B89FEE;
+  --color-cyan: #6BE6D9;
+  --color-cyan-hover: #8AEEE4;
+
+  /* Semantic */
+  --color-success: #8CE6B9;
+  --color-warning: #E6C88C;
+  --color-danger: #E68CA4;
+
+  /* Fonts */
+  --font-display: 'Fraunces', 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'Manrope', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background: var(--color-bg-deep);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-image:
+    radial-gradient(ellipse 900px 600px at 10% 0%, rgba(30, 39, 73, 0.5) 0%, transparent 60%),
+    radial-gradient(ellipse 800px 500px at 95% 100%, rgba(169, 140, 230, 0.06) 0%, transparent 60%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  min-height: 100vh;
+}
+
+::selection {
+  background: rgba(169, 140, 230, 0.25);
+  color: var(--color-text-primary);
+}
