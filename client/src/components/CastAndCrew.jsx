@@ -1,5 +1,5 @@
-// Display-only for now: names render as plain spans. Commit 2 will swap them
-// to <Link> elements pointing at /person/:provider/:id.
+import { Fragment } from 'react';
+import { Link } from 'react-router-dom';
 
 const ROLE_PHRASING = {
   Director: 'Directed by',
@@ -12,6 +12,10 @@ const ROLE_PHRASING = {
 
 function rolePhrasing(role) {
   return ROLE_PHRASING[role] ?? `${role}:`;
+}
+
+function personHref(member) {
+  return `/person/${member.provider}/${encodeURIComponent(member.id)}`;
 }
 
 function groupCrewByRole(crew) {
@@ -61,7 +65,17 @@ export default function CastAndCrew({ credits }) {
               {i > 0 && <span className="text-gray-600 mr-2">·</span>}
               <span className="text-gray-500">{rolePhrasing(role)}</span>{' '}
               <span className="text-gray-200">
-                {members.map((m) => m.name).join(', ')}
+                {members.map((m, j) => (
+                  <Fragment key={`${m.provider}:${m.id}`}>
+                    {j > 0 && ', '}
+                    <Link
+                      to={personHref(m)}
+                      className="hover:text-indigo-400 hover:underline"
+                    >
+                      {m.name}
+                    </Link>
+                  </Fragment>
+                ))}
               </span>
             </span>
           ))}
@@ -71,16 +85,19 @@ export default function CastAndCrew({ credits }) {
       {cast.length > 0 && (
         <div className="flex gap-4 overflow-x-auto pb-2">
           {cast.map((member) => (
-            <div
+            <Link
               key={`${member.provider}:${member.id}`}
-              className="shrink-0 w-20 text-center space-y-1"
+              to={personHref(member)}
+              className="shrink-0 w-20 text-center space-y-1 group"
             >
               <Avatar profileUrl={member.profileUrl} name={member.name} />
-              <p className="text-xs text-gray-200 leading-tight">{member.name}</p>
+              <p className="text-xs text-gray-200 leading-tight group-hover:text-indigo-400">
+                {member.name}
+              </p>
               {member.character && (
                 <p className="text-xs text-gray-500 leading-tight">{member.character}</p>
               )}
-            </div>
+            </Link>
           ))}
         </div>
       )}

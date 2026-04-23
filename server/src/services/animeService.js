@@ -96,6 +96,11 @@ class AnimeService {
     return this._get(`/anime/${animeId}/staff`);
   }
 
+  // Person endpoint — bio + anime list in one call.
+  getPerson(personId) {
+    return this._get(`/people/${personId}/full`);
+  }
+
   async getGenres() {
     if (this._genreCache) return this._genreCache;
     const data = await this._get('/genres/anime');

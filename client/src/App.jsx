@@ -21,6 +21,7 @@ import Watched from './pages/Watched.jsx';
 import MyRatings from './pages/MyRatings.jsx';
 import Surprise from './pages/Surprise.jsx';
 import Stats from './pages/Stats.jsx';
+import Person from './pages/Person.jsx';
 
 export default function App() {
   return (
@@ -69,6 +70,7 @@ export default function App() {
             path="/stats"
             element={<ProtectedRoute><Stats /></ProtectedRoute>}
           />
+          <Route path="/person/:provider/:id" element={<Person />} />
         </Routes>
       </div>
     </AuthProvider>

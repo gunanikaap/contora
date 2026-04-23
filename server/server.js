@@ -16,6 +16,7 @@ import watchlistRoutes from './src/routes/watchlistRoutes.js';
 import watchedRoutes from './src/routes/watchedRoutes.js';
 import recommendRoutes from './src/routes/recommendRoutes.js';
 import statsRoutes from './src/routes/statsRoutes.js';
+import personRoutes from './src/routes/personRoutes.js';
 import passport from './src/config/passport.js';
 import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
 
@@ -47,6 +48,7 @@ app.use('/api/watched', watchedRoutes);
 
 app.use('/api/recommend', recommendRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/person', personRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

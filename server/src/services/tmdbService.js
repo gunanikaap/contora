@@ -170,6 +170,15 @@ class TmdbService {
     this._tvGenreCache = data;
     return data;
   }
+
+  // Person (Phase 6 cast/crew commit 2)
+  getPerson(personId) {
+    return this._get(`/person/${personId}`);
+  }
+
+  getPersonCombinedCredits(personId) {
+    return this._get(`/person/${personId}/combined_credits`);
+  }
 }
 
 export default new TmdbService();
