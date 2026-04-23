@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { animeApi } from '../api/anime.js';
 import { worksApi } from '../api/works.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useWorkStatus } from '../hooks/useWorkStatus.js';
 import StarRating from '../components/ui/StarRating.jsx';
+import Button from '../components/ui/Button.jsx';
+import Chip from '../components/ui/Chip.jsx';
 import RatingNoteField from '../components/RatingNoteField.jsx';
-import WatchedButton from '../components/WatchedButton.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import SimilarWorks from '../components/SimilarWorks.jsx';
 import CastAndCrew from '../components/CastAndCrew.jsx';
 import AnimeStreamingLinks from '../components/AnimeStreamingLinks.jsx';
+import DetailLayout from '../components/DetailLayout.jsx';
 import { pickCertification } from '../utils/certification.js';
 import { estimateRuntime } from '../utils/runtime.js';
 
@@ -22,20 +24,19 @@ const CERT_REGION = 'US';
 export default function AnimeDetails() {
   const { animeId } = useParams();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [anime, setAnime] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [communityRating, setCommunityRating] = useState({ average: null, count: 0 });
-  const [watchedBusy, setWatchedBusy] = useState(false);
   const [savedBusy, setSavedBusy] = useState(false);
+  const [watchedBusy, setWatchedBusy] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
 
   const workStatus = useWorkStatus(animeId, 'anime');
 
   function buildSnapshot() {
     if (!anime) return {};
-    // posterPath carries a full URL here (Jikan poster_url). List pages detect
-    // the http prefix and skip the TMDB CDN prefix when rendering.
     return {
       title: anime.title,
       posterPath: anime.poster_url,
@@ -60,6 +61,20 @@ export default function AnimeDetails() {
   async function handleRate(value) {
     if (!anime) return;
     await workStatus.rate(value, buildSnapshot());
+  }
+
+  async function handleToggleSaved() {
+    if (!anime) return;
+    setSavedBusy(true);
+    try {
+      if (workStatus.isSaved) {
+        await workStatus.unsave();
+      } else {
+        await workStatus.save(buildSnapshot());
+      }
+    } finally {
+      setSavedBusy(false);
+    }
   }
 
   function handleToggleWatched() {
@@ -90,33 +105,24 @@ export default function AnimeDetails() {
     }
   }
 
-  async function handleToggleSaved() {
-    if (!anime) return;
-    setSavedBusy(true);
-    try {
-      if (workStatus.isSaved) {
-        await workStatus.unsave();
-      } else {
-        await workStatus.save(buildSnapshot());
-      }
-    } finally {
-      setSavedBusy(false);
-    }
-  }
-
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      <div className="flex items-center justify-center py-32">
+        <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   if (error || !anime) {
     return (
-      <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center gap-4 text-gray-400">
-        <p>{error ?? 'Anime not found.'}</p>
-        <Link to="/anime" className="text-indigo-400 hover:text-indigo-300">← Back to Anime</Link>
+      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
+        <p className="text-prose-secondary font-body">{error ?? 'Anime not found.'}</p>
+        <Link
+          to="/anime"
+          className="text-lavender hover:text-lavender-hover font-body transition-colors duration-200"
+        >
+          ← Back to Anime
+        </Link>
       </div>
     );
   }
@@ -124,197 +130,130 @@ export default function AnimeDetails() {
   const trailer = anime.videos?.results?.find(
     (v) => v.site === 'YouTube' && v.type === 'Trailer'
   );
+  const backdropUrl = anime.trailer?.images?.maximum_image_url ?? null;
 
+  const year = anime.release_date?.slice(0, 4) ?? null;
+  const episodes = anime.episodes > 0
+    ? `${anime.episodes} episode${anime.episodes !== 1 ? 's' : ''}`
+    : null;
+  const status = anime.status || null;
+  const studios = anime.studios?.length > 0
+    ? anime.studios.map((s) => s.name).join(', ')
+    : null;
   const rawCertification = pickCertification(anime.releaseDates ?? [], CERT_REGION);
-  const displayCertification = rawCertification ? rawCertification.split(' (')[0].trim() : null;
+  const certification = rawCertification ? rawCertification.split(' (')[0].trim() : null;
+  const malRating = anime.vote_average > 0
+    ? `MAL ★ ${anime.vote_average.toFixed(1)}`
+    : null;
+
+  const metadata = [year, episodes, status, studios, certification, malRating];
+
+  const genreChips = (anime.genres ?? []).map((g) => (
+    <Chip key={g.mal_id ?? g.name}>{g.name}</Chip>
+  ));
+
+  const tagline =
+    anime.title_japanese && anime.title_japanese !== anime.title
+      ? anime.title_japanese
+      : null;
+
+  const ratingBlock = user && (
+    <div className="space-y-3">
+      {communityRating.average != null && (
+        <p className="text-[12px] text-prose-tertiary font-body">
+          <span className="uppercase tracking-[0.08em]">Community average</span>{' '}
+          <span className="text-cyan-accent">★ {communityRating.average.toFixed(1)}</span>{' '}
+          <span className="text-prose-muted">
+            ({communityRating.count.toLocaleString()} {communityRating.count === 1 ? 'rating' : 'ratings'})
+          </span>
+        </p>
+      )}
+      <div className="space-y-2">
+        <p className="text-[12px] text-prose-tertiary font-body uppercase tracking-[0.1em] font-medium">
+          Your rating
+        </p>
+        <StarRating value={workStatus.rating} onRate={handleRate} size="lg" />
+      </div>
+      {workStatus.rating != null && (
+        <RatingNoteField
+          currentNote={workStatus.note}
+          onSave={(newNote) => workStatus.updateNote(newNote)}
+        />
+      )}
+    </div>
+  );
+
+  const actionButtons = user && !workStatus.loading && (
+    <>
+      <Button
+        variant="secondary"
+        onClick={handleToggleSaved}
+        disabled={savedBusy}
+        size="md"
+      >
+        {workStatus.isSaved ? 'In your watchlist' : 'Add to watchlist'}
+      </Button>
+      <Button
+        variant={workStatus.isConsumed ? 'secondary' : 'primary'}
+        onClick={handleToggleWatched}
+        disabled={watchedBusy}
+        size="md"
+      >
+        {workStatus.isConsumed ? 'Watched ✓' : 'Mark as watched'}
+      </Button>
+    </>
+  );
+
+  const trailerBlock = trailer ? (
+    <div className="space-y-3">
+      <h2 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+        Trailer
+      </h2>
+      <div className="relative aspect-video max-w-3xl rounded-xl overflow-hidden border-[0.5px] border-border-subtle">
+        <iframe
+          src={`https://www.youtube.com/embed/${trailer.key}`}
+          title={trailer.name}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          className="absolute inset-0 w-full h-full"
+        />
+      </div>
+    </div>
+  ) : null;
+
+  const whereToBlock =
+    Array.isArray(anime.streaming) && anime.streaming.length > 0 ? (
+      <AnimeStreamingLinks streaming={anime.streaming} />
+    ) : null;
 
   return (
-    <div className="bg-gray-950 min-h-screen text-gray-100">
-      <div className="max-w-screen-xl mx-auto px-4 py-8">
-        {/* Poster + info */}
-        <div className="flex flex-col sm:flex-row gap-8">
-          {anime.poster_url ? (
-            <img
-              src={anime.poster_url}
-              alt={anime.title}
-              className="w-44 rounded-lg shrink-0 self-start shadow-xl hidden sm:block"
-            />
-          ) : (
-            <div className="w-44 shrink-0 hidden sm:flex items-center justify-center bg-gray-800 rounded-lg aspect-[2/3] text-gray-600 text-sm">
-              No poster
-            </div>
-          )}
-
-          <div className="space-y-4 min-w-0">
-            <div>
-              <h1 className="text-3xl font-bold">{anime.title}</h1>
-              {anime.title_japanese && anime.title_japanese !== anime.title && (
-                <p className="text-gray-400 italic mt-1">{anime.title_japanese}</p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-3 text-sm text-gray-300 items-center">
-              {anime.release_date && <span>{anime.release_date.slice(0, 4)}</span>}
-              {anime.episodes > 0 && (
-                <span>· {anime.episodes} episode{anime.episodes !== 1 ? 's' : ''}</span>
-              )}
-              {anime.status && <span>· {anime.status}</span>}
-              {displayCertification && (
-                <span className="flex items-center gap-1.5">
-                  ·
-                  <span
-                    title={rawCertification}
-                    className="border border-gray-700 bg-gray-800 text-gray-400 text-xs px-1.5 py-0.5 rounded"
-                  >
-                    {displayCertification}
-                  </span>
-                </span>
-              )}
-              {anime.vote_average > 0 && (
-                <span className="flex items-center gap-1">
-                  · MAL <span className="text-yellow-400">★</span>
-                  {anime.vote_average.toFixed(1)}
-                </span>
-              )}
-            </div>
-
-            {anime.genres?.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {anime.genres.map((g) => (
-                  <span
-                    key={g.mal_id ?? g.name}
-                    className="bg-gray-800 text-gray-300 text-xs px-2 py-1 rounded-full"
-                  >
-                    {g.name}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {anime.studios?.length > 0 && (
-              <p className="text-sm text-gray-400">
-                Studio{anime.studios.length !== 1 ? 's' : ''}:{' '}
-                <span className="text-gray-200">
-                  {anime.studios.map((s) => s.name).join(', ')}
-                </span>
-              </p>
-            )}
-
-            {anime.overview && (
-              <p className="text-gray-300 leading-relaxed max-w-2xl">{anime.overview}</p>
-            )}
-
-            {anime.mal_url && (
-              <a
-                href={anime.mal_url}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="inline-block text-xs text-indigo-400 hover:text-indigo-300"
-              >
-                View on MyAnimeList ↗
-              </a>
-            )}
-          </div>
-        </div>
-
-        <AnimeStreamingLinks streaming={anime.streaming} />
-
-        {/* Ratings + actions */}
-        <div className="mt-8 bg-gray-900 border border-gray-800 rounded-lg p-5 space-y-4 max-w-xl">
-          <div className="space-y-2 text-sm">
-            <div className="flex items-center gap-2">
-              <span className="text-gray-400 w-24 shrink-0">MyAnimeList</span>
-              {anime.vote_average > 0 ? (
-                <span className="flex items-center gap-1.5 text-gray-200">
-                  <span className="text-yellow-400">★</span>
-                  {anime.vote_average.toFixed(1)}
-                  {anime.vote_count > 0 && (
-                    <span className="text-gray-500">
-                      ({anime.vote_count.toLocaleString()} votes)
-                    </span>
-                  )}
-                </span>
-              ) : (
-                <span className="text-gray-500">No rating</span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-gray-400 w-36 shrink-0">CineVerse Community</span>
-              {communityRating.average != null ? (
-                <span className="flex items-center gap-1.5 text-gray-200">
-                  <span className="text-yellow-400">★</span>
-                  {communityRating.average.toFixed(1)}
-                  <span className="text-gray-500">
-                    ({communityRating.count.toLocaleString()} rating
-                    {communityRating.count !== 1 ? 's' : ''})
-                  </span>
-                </span>
-              ) : (
-                <span className="text-gray-500">— No ratings yet</span>
-              )}
-            </div>
-          </div>
-
-          {user && (
-            <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-gray-800">
-              <div className="space-y-1">
-                <p className="text-xs text-gray-500">Your rating</p>
-                <StarRating value={workStatus.rating} onRate={handleRate} size="lg" />
-              </div>
-              {workStatus.rating != null && (
-                <RatingNoteField
-                  currentNote={workStatus.note}
-                  onSave={(newNote) => workStatus.updateNote(newNote)}
-                />
-              )}
-              <div className="pt-4 flex flex-wrap gap-2">
-                {!workStatus.loading && (
-                  <button
-                    onClick={handleToggleSaved}
-                    disabled={savedBusy}
-                    className={`px-4 py-2 rounded text-sm font-medium transition-colors disabled:opacity-50 ${
-                      workStatus.isSaved
-                        ? 'bg-indigo-700 hover:bg-indigo-600 text-white'
-                        : 'bg-gray-700 hover:bg-gray-600 text-gray-200'
-                    }`}
-                  >
-                    {workStatus.isSaved ? '✓ In watchlist' : '+ Add to watchlist'}
-                  </button>
-                )}
-                {!workStatus.loading && (
-                  <WatchedButton
-                    isWatched={workStatus.isConsumed}
-                    busy={watchedBusy}
-                    onClick={handleToggleWatched}
-                  />
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <QuotesSection workType="anime" workId={animeId} />
-
-        <CastAndCrew credits={anime.credits} />
-
-        <SimilarWorks workType="anime" workId={animeId} />
-
-        {/* Trailer — suppressed when videos array is empty */}
-        {trailer && (
-          <div className="mt-10 space-y-3">
-            <h2 className="text-xl font-semibold">Trailer</h2>
-            <div className="relative aspect-video max-w-3xl rounded-lg overflow-hidden">
-              <iframe
-                src={`https://www.youtube.com/embed/${trailer.key}`}
-                title={trailer.name}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="absolute inset-0 w-full h-full"
-              />
-            </div>
-          </div>
-        )}
-      </div>
+    <>
+      <DetailLayout
+        workType="anime"
+        title={anime.title}
+        tagline={tagline}
+        backdrop={backdropUrl}
+        metadata={metadata}
+        poster={{
+          src: anime.poster_url,
+          alt: anime.title,
+        }}
+        synopsis={anime.overview}
+        extraMetaChips={genreChips}
+        ratingBlock={ratingBlock}
+        actionButtons={actionButtons}
+        castAndCrew={<CastAndCrew credits={anime.credits} />}
+        similarWorks={<SimilarWorks workType="anime" workId={animeId} />}
+        quotesSection={<QuotesSection workType="anime" workId={animeId} />}
+        whereToBlock={whereToBlock}
+        trailerBlock={trailerBlock}
+        footerLinks={
+          anime.mal_url
+            ? [{ label: 'View on MyAnimeList', href: anime.mal_url }]
+            : null
+        }
+        onBack={() => navigate(-1)}
+      />
 
       <ConfirmDialog
         open={showRemoveConfirm}
@@ -328,6 +267,6 @@ export default function AnimeDetails() {
         onConfirm={doRemoveWatched}
         onCancel={() => setShowRemoveConfirm(false)}
       />
-    </div>
+    </>
   );
 }

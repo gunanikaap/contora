@@ -1,38 +1,37 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { booksApi } from '../api/books.js';
 import { worksApi } from '../api/works.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useWorkStatus } from '../hooks/useWorkStatus.js';
 import StarRating from '../components/ui/StarRating.jsx';
-import WatchedButton from '../components/WatchedButton.jsx';
+import Button from '../components/ui/Button.jsx';
+import Chip from '../components/ui/Chip.jsx';
+import RatingNoteField from '../components/RatingNoteField.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import SimilarWorks from '../components/SimilarWorks.jsx';
 import CastAndCrew from '../components/CastAndCrew.jsx';
 import BookWhereToRead from '../components/BookWhereToRead.jsx';
-import { consumeLabel } from '../utils/consumeLabel.js';
-import RatingNoteField from '../components/RatingNoteField.jsx';
+import DetailLayout from '../components/DetailLayout.jsx';
 import { estimateRuntime } from '../utils/runtime.js';
 
 export default function BookDetails() {
   const { volumeId } = useParams();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [communityRating, setCommunityRating] = useState({ average: null, count: 0 });
-  const [watchedBusy, setWatchedBusy] = useState(false);
   const [savedBusy, setSavedBusy] = useState(false);
+  const [watchedBusy, setWatchedBusy] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
 
   const workStatus = useWorkStatus(volumeId, 'book');
-  const { addLabel, addedLabel } = consumeLabel('book');
 
   function buildSnapshot() {
     if (!book) return {};
-    // posterPath carries a full URL here (Google Books image CDN, https-rewritten).
-    // List pages detect the http/https prefix and skip the TMDB CDN prefix.
     return {
       title: book.title,
       posterPath: book.poster_url,
@@ -57,6 +56,20 @@ export default function BookDetails() {
   async function handleRate(value) {
     if (!book) return;
     await workStatus.rate(value, buildSnapshot());
+  }
+
+  async function handleToggleSaved() {
+    if (!book) return;
+    setSavedBusy(true);
+    try {
+      if (workStatus.isSaved) {
+        await workStatus.unsave();
+      } else {
+        await workStatus.save(buildSnapshot());
+      }
+    } finally {
+      setSavedBusy(false);
+    }
   }
 
   function handleToggleWatched() {
@@ -87,198 +100,132 @@ export default function BookDetails() {
     }
   }
 
-  async function handleToggleSaved() {
-    if (!book) return;
-    setSavedBusy(true);
-    try {
-      if (workStatus.isSaved) {
-        await workStatus.unsave();
-      } else {
-        await workStatus.save(buildSnapshot());
-      }
-    } finally {
-      setSavedBusy(false);
-    }
-  }
-
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      <div className="flex items-center justify-center py-32">
+        <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   if (error || !book) {
     return (
-      <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center gap-4 text-gray-400">
-        <p>{error ?? 'Book not found.'}</p>
-        <Link to="/books" className="text-indigo-400 hover:text-indigo-300">← Back to Books</Link>
+      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
+        <p className="text-prose-secondary font-body">{error ?? 'Book not found.'}</p>
+        <Link
+          to="/books"
+          className="text-lavender hover:text-lavender-hover font-body transition-colors duration-200"
+        >
+          ← Back to Books
+        </Link>
       </div>
     );
   }
 
-  const year = book.release_date ? book.release_date.slice(0, 4) : null;
+  const year = book.release_date?.slice(0, 4) ?? null;
+  const pages = book.page_count > 0 ? `${book.page_count} pages` : null;
+  const publisher = book.publisher || null;
+  const googleRating = book.vote_average > 0
+    ? `Google ★ ${book.vote_average.toFixed(1)}`
+    : null;
+
+  const metadata = [year, pages, publisher, googleRating];
+
+  const genreChips = (book.categories ?? []).map((category) => (
+    <Chip key={category}>{category}</Chip>
+  ));
+
+  const tagline =
+    book.subtitle && book.subtitle !== book.title ? book.subtitle : null;
+
+  const ratingBlock = user && (
+    <div className="space-y-3">
+      {communityRating.average != null && (
+        <p className="text-[12px] text-prose-tertiary font-body">
+          <span className="uppercase tracking-[0.08em]">Community average</span>{' '}
+          <span className="text-cyan-accent">★ {communityRating.average.toFixed(1)}</span>{' '}
+          <span className="text-prose-muted">
+            ({communityRating.count.toLocaleString()} {communityRating.count === 1 ? 'rating' : 'ratings'})
+          </span>
+        </p>
+      )}
+      <div className="space-y-2">
+        <p className="text-[12px] text-prose-tertiary font-body uppercase tracking-[0.1em] font-medium">
+          Your rating
+        </p>
+        <StarRating value={workStatus.rating} onRate={handleRate} size="lg" />
+      </div>
+      {workStatus.rating != null && (
+        <RatingNoteField
+          currentNote={workStatus.note}
+          onSave={(newNote) => workStatus.updateNote(newNote)}
+        />
+      )}
+    </div>
+  );
+
+  const actionButtons = user && !workStatus.loading && (
+    <>
+      <Button
+        variant="secondary"
+        onClick={handleToggleSaved}
+        disabled={savedBusy}
+        size="md"
+      >
+        {workStatus.isSaved ? 'On your shelf' : 'Add to shelf'}
+      </Button>
+      <Button
+        variant={workStatus.isConsumed ? 'secondary' : 'primary'}
+        onClick={handleToggleWatched}
+        disabled={watchedBusy}
+        size="md"
+      >
+        {workStatus.isConsumed ? 'Read ✓' : 'Mark as read'}
+      </Button>
+    </>
+  );
 
   return (
-    <div className="bg-gray-950 min-h-screen text-gray-100">
-      <div className="max-w-screen-xl mx-auto px-4 py-8">
-        {/* Poster + info */}
-        <div className="flex flex-col sm:flex-row gap-8">
-          {book.poster_url ? (
-            <img
-              src={book.poster_url}
-              alt={book.title}
-              className="w-44 rounded-lg shrink-0 self-start shadow-xl hidden sm:block"
-            />
-          ) : (
-            <div className="w-44 shrink-0 hidden sm:flex items-center justify-center bg-gray-800 rounded-lg aspect-[2/3] text-gray-600 text-sm">
-              No poster
-            </div>
-          )}
-
-          <div className="space-y-4 min-w-0">
-            <div>
-              <h1 className="text-3xl font-bold">{book.title}</h1>
-              {book.subtitle && book.subtitle !== book.title && (
-                <p className="text-gray-400 italic mt-1">{book.subtitle}</p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-3 text-sm text-gray-300 items-center">
-              {year && <span>{year}</span>}
-              {book.page_count > 0 && <span>· {book.page_count} pages</span>}
-              {book.publisher && <span>· {book.publisher}</span>}
-              {book.vote_average > 0 && (
-                <span className="flex items-center gap-1">
-                  · Google <span className="text-yellow-400">★</span>
-                  {book.vote_average.toFixed(1)}
-                </span>
-              )}
-            </div>
-
-            {book.authors?.length > 0 && (
-              <p className="text-sm text-gray-400">
-                Author{book.authors.length !== 1 ? 's' : ''}:{' '}
-                <span className="text-gray-200">{book.authors.join(', ')}</span>
-              </p>
-            )}
-
-            {book.overview && (
-              <p className="text-gray-300 leading-relaxed max-w-2xl">{book.overview}</p>
-            )}
-
-            {book.info_link && (
-              <a
-                href={book.info_link}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="inline-block text-xs text-indigo-400 hover:text-indigo-300"
-              >
-                View on Google Books ↗
-              </a>
-            )}
-          </div>
-        </div>
-
-        <BookWhereToRead title={book.title} previewLink={book.preview_link} />
-
-        {/* Ratings + actions */}
-        <div className="mt-8 bg-gray-900 border border-gray-800 rounded-lg p-5 space-y-4 max-w-xl">
-          <div className="space-y-2 text-sm">
-            <div className="flex items-center gap-2">
-              <span className="text-gray-400 w-28 shrink-0">Google Books</span>
-              {book.vote_average > 0 ? (
-                <span className="flex items-center gap-1.5 text-gray-200">
-                  <span className="text-yellow-400">★</span>
-                  {book.vote_average.toFixed(1)}
-                  {book.vote_count > 0 && (
-                    <span className="text-gray-500">
-                      ({book.vote_count.toLocaleString()} rating
-                      {book.vote_count !== 1 ? 's' : ''})
-                    </span>
-                  )}
-                </span>
-              ) : (
-                <span className="text-gray-500">No rating</span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-gray-400 w-36 shrink-0">CineVerse Community</span>
-              {communityRating.average != null ? (
-                <span className="flex items-center gap-1.5 text-gray-200">
-                  <span className="text-yellow-400">★</span>
-                  {communityRating.average.toFixed(1)}
-                  <span className="text-gray-500">
-                    ({communityRating.count.toLocaleString()} rating
-                    {communityRating.count !== 1 ? 's' : ''})
-                  </span>
-                </span>
-              ) : (
-                <span className="text-gray-500">— No ratings yet</span>
-              )}
-            </div>
-          </div>
-
-          {user && (
-            <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-gray-800">
-              <div className="space-y-1">
-                <p className="text-xs text-gray-500">Your rating</p>
-                <StarRating value={workStatus.rating} onRate={handleRate} size="lg" />
-              </div>
-              {workStatus.rating != null && (
-                <RatingNoteField
-                  currentNote={workStatus.note}
-                  onSave={(newNote) => workStatus.updateNote(newNote)}
-                />
-              )}
-              <div className="pt-4 flex flex-wrap gap-2">
-                {!workStatus.loading && (
-                  <button
-                    onClick={handleToggleSaved}
-                    disabled={savedBusy}
-                    className={`px-4 py-2 rounded text-sm font-medium transition-colors disabled:opacity-50 ${
-                      workStatus.isSaved
-                        ? 'bg-indigo-700 hover:bg-indigo-600 text-white'
-                        : 'bg-gray-700 hover:bg-gray-600 text-gray-200'
-                    }`}
-                  >
-                    {workStatus.isSaved ? '✓ In watchlist' : '+ Add to watchlist'}
-                  </button>
-                )}
-                {!workStatus.loading && (
-                  <WatchedButton
-                    isWatched={workStatus.isConsumed}
-                    busy={watchedBusy}
-                    onClick={handleToggleWatched}
-                    addLabel={addLabel}
-                    addedLabel={addedLabel}
-                  />
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <QuotesSection workType="book" workId={volumeId} />
-
-        <CastAndCrew credits={book.credits} />
-
-        <SimilarWorks workType="book" workId={volumeId} />
-      </div>
+    <>
+      <DetailLayout
+        workType="book"
+        title={book.title}
+        tagline={tagline}
+        backdrop={null}
+        metadata={metadata}
+        poster={{
+          src: book.poster_url,
+          alt: book.title,
+        }}
+        synopsis={book.overview}
+        extraMetaChips={genreChips}
+        ratingBlock={ratingBlock}
+        actionButtons={actionButtons}
+        castAndCrew={<CastAndCrew credits={book.credits} />}
+        similarWorks={<SimilarWorks workType="book" workId={volumeId} />}
+        quotesSection={<QuotesSection workType="book" workId={volumeId} />}
+        whereToBlock={<BookWhereToRead title={book.title} previewLink={book.preview_link} />}
+        trailerBlock={null}
+        footerLinks={
+          book.info_link
+            ? [{ label: 'View on Google Books', href: book.info_link }]
+            : null
+        }
+        onBack={() => navigate(-1)}
+      />
 
       <ConfirmDialog
         open={showRemoveConfirm}
-        title="Remove from Watched?"
+        title="Remove from Read?"
         message={
           workStatus.rating
-            ? `This will also remove your ${workStatus.rating}-star rating for this title.`
+            ? `This will also remove your ${workStatus.rating}-star rating for this book.`
             : null
         }
         confirmLabel="Remove"
         onConfirm={doRemoveWatched}
         onCancel={() => setShowRemoveConfirm(false)}
       />
-    </div>
+    </>
   );
 }
