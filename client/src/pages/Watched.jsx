@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { worksApi } from '../api/works.js';
-import RatingStars from '../components/RatingStars.jsx';
+import StarRating from '../components/ui/StarRating.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
@@ -143,7 +143,7 @@ export default function Watched() {
                       {entry.movieSnapshot?.title ?? 'Unknown'}
                     </p>
                     {rating ? (
-                      <RatingStars value={rating} readOnly size="sm" />
+                      <StarRating value={rating} readOnly size="sm" />
                     ) : (
                       <p className="text-xs text-gray-500">Not rated</p>
                     )}

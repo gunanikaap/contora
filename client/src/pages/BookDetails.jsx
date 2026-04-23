@@ -4,7 +4,7 @@ import { booksApi } from '../api/books.js';
 import { worksApi } from '../api/works.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useWorkStatus } from '../hooks/useWorkStatus.js';
-import RatingStars from '../components/RatingStars.jsx';
+import StarRating from '../components/ui/StarRating.jsx';
 import WatchedButton from '../components/WatchedButton.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
@@ -224,7 +224,7 @@ export default function BookDetails() {
             <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-gray-800">
               <div className="space-y-1">
                 <p className="text-xs text-gray-500">Your rating</p>
-                <RatingStars value={workStatus.rating} onRate={handleRate} size="lg" />
+                <StarRating value={workStatus.rating} onRate={handleRate} size="lg" />
               </div>
               {workStatus.rating != null && (
                 <RatingNoteField

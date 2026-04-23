@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { worksApi } from '../api/works.js';
-import RatingStars from '../components/RatingStars.jsx';
+import StarRating from '../components/ui/StarRating.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 import { consumeLabel } from '../utils/consumeLabel.js';
@@ -264,7 +264,7 @@ export default function Watchlist() {
               Would you like to rate{' '}
               <span className="text-white">{promptEntry.movieSnapshot?.title}</span>?
             </p>
-            <RatingStars value={promptRating} onRate={setPromptRating} size="lg" />
+            <StarRating value={promptRating} onRate={setPromptRating} size="lg" />
             <div className="flex flex-col gap-2 pt-1">
               <button
                 onClick={() => handleSubmitWatched(true)}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { worksApi } from '../api/works.js';
-import RatingStars from '../components/RatingStars.jsx';
+import StarRating from '../components/ui/StarRating.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 import { TYPE_BORDER, TYPE_PILL, TYPE_LABEL } from '../utils/typeColors.js';
@@ -111,7 +111,7 @@ export default function MyRatings() {
                     <p className="text-white text-sm font-medium leading-tight line-clamp-2">
                       {r.movieSnapshot?.title ?? 'Unknown'}
                     </p>
-                    <RatingStars value={r.value} readOnly size="sm" />
+                    <StarRating value={r.value} readOnly size="sm" />
                     {r.note && (
                       <p className="text-xs italic text-gray-400 border-l-2 border-gray-700 pl-2 break-words whitespace-pre-wrap">
                         {r.note}
