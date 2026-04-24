@@ -165,8 +165,8 @@ export default function Surprise() {
       const res = await recommendApi.getRecommendation({ mood, workType });
       const raw = Array.isArray(res.data?.items) ? res.data.items : [];
       setItems(raw);
-    } catch (err) {
-      setError(err.response?.data?.error ?? err.message);
+    } catch {
+      setError(true);
     } finally {
       setLoading(false);
     }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { worksApi } from '../api/works.js';
 import StarRating from '../components/ui/StarRating.jsx';
@@ -43,15 +43,21 @@ export default function MyRatings() {
   const [ratings, setRatings] = useState([]);
   const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(false);
     worksApi
       .getMyRatings()
       .then((res) => setRatings(res.data.ratings ?? []))
-      .catch((err) => setError(err.response?.data?.error ?? err.message))
+      .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   async function handleUnrate(r) {
     const id = ratingId(r);
@@ -91,7 +97,16 @@ export default function MyRatings() {
         </div>
       )}
 
-      {error && <p className="text-state-danger font-body text-center py-16">{error}</p>}
+      {!loading && error && (
+        <div className="text-center py-16 space-y-4">
+          <p className="text-prose-secondary font-body italic max-w-[480px] mx-auto">
+            Couldn&rsquo;t load your ratings. Try again in a moment.
+          </p>
+          <Button variant="secondary" size="md" onClick={load}>
+            Try again
+          </Button>
+        </div>
+      )}
 
       {!loading && !error && ratings.length === 0 && (
         <div className="text-center py-24 space-y-4">

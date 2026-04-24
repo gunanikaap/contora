@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { worksApi } from '../api/works.js';
 import StarRating from '../components/ui/StarRating.jsx';
@@ -49,20 +49,26 @@ export default function Watchlist() {
   const [filter, setFilter] = useState('all');
   const [runtimeFilter, setRuntimeFilter] = useState('any');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(false);
   const [busyKeys, setBusyKeys] = useState(new Set());
   const [promptEntry, setPromptEntry] = useState(null);
   const [promptRating, setPromptRating] = useState(null);
   const [modalBusy, setModalBusy] = useState(false);
   const navigate = useNavigate();
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(false);
     worksApi
       .getSavedList()
       .then((res) => setEntries(res.data.entries ?? []))
-      .catch((err) => setError(err.response?.data?.error ?? err.message))
+      .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   function openPrompt(entry) {
     setPromptEntry(entry);
@@ -205,7 +211,16 @@ export default function Watchlist() {
         </div>
       )}
 
-      {error && <p className="text-state-danger font-body text-center py-16">{error}</p>}
+      {!loading && error && (
+        <div className="text-center py-16 space-y-4">
+          <p className="text-prose-secondary font-body italic max-w-[480px] mx-auto">
+            Couldn&rsquo;t load your watchlist. Try again in a moment.
+          </p>
+          <Button variant="secondary" size="md" onClick={load}>
+            Try again
+          </Button>
+        </div>
+      )}
 
       {!loading && !error && entries.length === 0 && (
         <div className="text-center py-24 space-y-4">

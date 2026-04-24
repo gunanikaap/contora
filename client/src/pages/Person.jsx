@@ -57,15 +57,17 @@ export default function Person() {
   const { provider, id } = useParams();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [errorStatus, setErrorStatus] = useState(null);
 
   const load = useCallback(() => {
     setLoading(true);
-    setError(null);
+    setErrorStatus(null);
     personApi
       .get(provider, id)
       .then((res) => setData(res.data))
-      .catch((err) => setError(err.response?.data?.error ?? err.message))
+      .catch((err) => {
+        setErrorStatus(err.response?.status === 404 ? 404 : 'unreachable');
+      })
       .finally(() => setLoading(false));
   }, [provider, id]);
 
@@ -79,14 +81,33 @@ export default function Person() {
     );
   }
 
-  if (error) {
+  if (errorStatus === 404) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
-        <p className="text-prose-secondary font-body italic">
-          Couldn't load this person's details. They may be temporarily unavailable.
+        <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+          Couldn&rsquo;t find this person.
+        </h1>
+        <p className="text-prose-secondary font-body italic max-w-[480px]">
+          This entry isn&rsquo;t in our archive &mdash; it may have been removed or never indexed.
+        </p>
+        <Button as={Link} to="/" variant="secondary" size="md">
+          Back home
+        </Button>
+      </div>
+    );
+  }
+
+  if (errorStatus) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
+        <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+          Couldn&rsquo;t load this right now.
+        </h1>
+        <p className="text-prose-secondary font-body italic max-w-[480px]">
+          The connection&rsquo;s quiet for a moment. It&rsquo;s worth trying again.
         </p>
         <Button variant="primary" size="md" onClick={load}>
-          Retry
+          Try again
         </Button>
       </div>
     );

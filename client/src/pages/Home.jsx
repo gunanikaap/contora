@@ -173,8 +173,9 @@ export default function Home() {
         const found = (res.data.months ?? []).find((m) => m.month === key);
         setCurrentMonth(found ?? null);
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
+        console.warn('[home] monthly tracker fetch failed:', err);
         setCurrentMonth(null);
       });
     return () => {

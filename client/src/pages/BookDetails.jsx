@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { booksApi } from '../api/books.js';
 import { worksApi } from '../api/works.js';
@@ -22,7 +22,7 @@ export default function BookDetails() {
   const navigate = useNavigate();
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [errorStatus, setErrorStatus] = useState(null);
   const [communityRating, setCommunityRating] = useState({ average: null, count: 0 });
   const [savedBusy, setSavedBusy] = useState(false);
   const [watchedBusy, setWatchedBusy] = useState(false);
@@ -40,18 +40,25 @@ export default function BookDetails() {
     };
   }
 
-  useEffect(() => {
+  const load = useCallback(() => {
     setLoading(true);
+    setErrorStatus(null);
     booksApi
       .getDetails(volumeId)
       .then((res) => setBook(res.data))
-      .catch((err) => setError(err.response?.data?.error ?? err.message))
+      .catch((err) => {
+        setErrorStatus(err.response?.status === 404 ? 404 : 'unreachable');
+      })
       .finally(() => setLoading(false));
     worksApi
       .getWorkRating('book', String(volumeId))
       .then((res) => setCommunityRating({ average: res.data.average, count: res.data.count }))
       .catch(() => {});
   }, [volumeId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   async function handleRate(value) {
     if (!book) return;
@@ -108,16 +115,34 @@ export default function BookDetails() {
     );
   }
 
-  if (error || !book) {
+  if (errorStatus === 404 || (!errorStatus && !book)) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
-        <p className="text-prose-secondary font-body">{error ?? 'Book not found.'}</p>
-        <Link
-          to="/books"
-          className="text-lavender hover:text-lavender-hover font-body transition-colors duration-200"
-        >
-          ← Back to Books
-        </Link>
+        <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+          Couldn&rsquo;t find this book.
+        </h1>
+        <p className="text-prose-secondary font-body italic max-w-[480px]">
+          This entry isn&rsquo;t in our archive &mdash; it may have been removed or never indexed.
+        </p>
+        <Button as={Link} to="/books" variant="secondary" size="md">
+          Back to Books
+        </Button>
+      </div>
+    );
+  }
+
+  if (errorStatus) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
+        <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+          Couldn&rsquo;t load this right now.
+        </h1>
+        <p className="text-prose-secondary font-body italic max-w-[480px]">
+          The connection&rsquo;s quiet for a moment. It&rsquo;s worth trying again.
+        </p>
+        <Button variant="primary" size="md" onClick={load}>
+          Try again
+        </Button>
       </div>
     );
   }

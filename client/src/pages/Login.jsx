@@ -33,7 +33,7 @@ export default function Login() {
       await login(form);
       navigate('/');
     } catch (err) {
-      setServerError(err.response?.data?.error ?? 'Login failed');
+      setServerError(err.response?.data?.error ?? 'Couldn’t sign you in. Check your details and try again.');
     } finally {
       setSubmitting(false);
     }

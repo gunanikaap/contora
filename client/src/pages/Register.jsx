@@ -35,7 +35,7 @@ export default function Register() {
       navigate('/');
     } catch (err) {
       const data = err.response?.data;
-      setServerError(data?.error ?? data?.errors?.[0]?.msg ?? 'Registration failed');
+      setServerError(data?.error ?? data?.errors?.[0]?.msg ?? 'Couldn’t create the account. Please try again.');
     } finally {
       setSubmitting(false);
     }

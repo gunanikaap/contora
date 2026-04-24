@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { statsApi } from '../api/stats.js';
+import Button from '../components/ui/Button.jsx';
 
 const TRACKER_CELLS = [
   { key: 'movie', icon: '🎬', label: 'Films' },
@@ -56,15 +57,21 @@ function MonthCard({ month, isCurrent }) {
 export default function Stats() {
   const [months, setMonths] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(false);
     statsApi
       .getMonthly()
       .then((res) => setMonths(res.data.months ?? []))
-      .catch((err) => setError(err.response?.data?.error ?? err.message))
+      .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const currentKey = currentMonthKey();
 
@@ -85,7 +92,16 @@ export default function Stats() {
         </div>
       )}
 
-      {error && <p className="text-state-danger font-body text-center py-16">{error}</p>}
+      {!loading && error && (
+        <div className="text-center py-16 space-y-4">
+          <p className="text-prose-secondary font-body italic max-w-[480px] mx-auto">
+            Couldn&rsquo;t load your tracker. Try again in a moment.
+          </p>
+          <Button variant="secondary" size="md" onClick={load}>
+            Try again
+          </Button>
+        </div>
+      )}
 
       {!loading && !error && months.length === 0 && (
         <div className="text-center py-24 space-y-4">

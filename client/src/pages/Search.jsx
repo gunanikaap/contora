@@ -13,6 +13,24 @@ const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 const DEBOUNCE_MS = 400;
 const MIN_QUERY_LENGTH = 2;
 
+// Matches Home's PROVIDER_LABELS ordering and naming, so the "Some sources
+// are unavailable right now" hint reads consistently across the two surfaces.
+const PROVIDER_LABELS = ['movie', 'tv', 'anime', 'book'];
+
+// Each provider carries its own response envelope:
+//   TMDB (movies, TV): res.data.results
+//   Jikan (anime):     res.data.data
+//   Google Books:      res.data.items
+// Index matches PROVIDER_LABELS / the Promise.allSettled argument order.
+function extractList(result, providerIndex) {
+  if (result.status !== 'fulfilled') return null;
+  const payload = result.value?.data;
+  if (!payload) return [];
+  if (providerIndex === 2) return Array.isArray(payload.data) ? payload.data : [];
+  if (providerIndex === 3) return Array.isArray(payload.items) ? payload.items : [];
+  return Array.isArray(payload.results) ? payload.results : [];
+}
+
 function workTypeToChip(workType) {
   return workType === 'movie' ? 'film' : workType;
 }
@@ -92,47 +110,55 @@ export default function Search() {
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  const [failedProviders, setFailedProviders] = useState([]);
   const [searched, setSearched] = useState(false);
   const debounceRef = useRef(null);
-  // Tracks the most recent in-flight query so stale Promise.all responses can be dropped.
+  // Tracks the most recent in-flight query so stale Promise.allSettled responses can be dropped.
   const lastQueryRef = useRef('');
 
   const runSearch = useCallback((trimmed) => {
     setLoading(true);
     setError(false);
+    setFailedProviders([]);
     setSearched(true);
     lastQueryRef.current = trimmed;
-    Promise.all([
+    Promise.allSettled([
       moviesApi.search(trimmed),
       tvApi.search(trimmed),
       animeApi.search(trimmed),
       booksApi.search(trimmed),
-    ])
-      .then(([movieRes, tvRes, animeRes, bookRes]) => {
-        if (lastQueryRef.current !== trimmed) return;
-        const merged = interleave([
-          tagWorkType(movieRes.data.results ?? [], 'movie'),
-          tagWorkType(tvRes.data.results ?? [], 'tv'),
-          tagWorkType(animeRes.data.data ?? [], 'anime'),
-          tagWorkType(bookRes.data.items ?? [], 'book'),
-        ]);
-        const seen = new Set();
-        const deduped = merged.filter((item) => {
-          const key = `${item.workType}:${item.id}`;
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        });
-        setResults(deduped);
-      })
-      .catch(() => {
-        if (lastQueryRef.current !== trimmed) return;
-        setError(true);
-      })
-      .finally(() => {
-        if (lastQueryRef.current !== trimmed) return;
-        setLoading(false);
+    ]).then((settled) => {
+      if (lastQueryRef.current !== trimmed) return;
+      const perProvider = [];
+      const failed = [];
+      settled.forEach((result, i) => {
+        const list = extractList(result, i);
+        if (list === null) {
+          failed.push(PROVIDER_LABELS[i]);
+          console.warn(
+            `[search] provider "${PROVIDER_LABELS[i]}" failed: `
+            + `${result.reason?.message ?? result.reason}`
+          );
+          perProvider.push([]);
+        } else {
+          perProvider.push(tagWorkType(list, PROVIDER_LABELS[i]));
+        }
       });
+      const merged = interleave(perProvider);
+      const seen = new Set();
+      const deduped = merged.filter((item) => {
+        const key = `${item.workType}:${item.id}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      setResults(deduped);
+      setFailedProviders(failed);
+      // Only surface the error UI when EVERY provider failed. A partial
+      // failure still shows results + a muted "some sources unavailable" hint.
+      setError(failed.length === PROVIDER_LABELS.length);
+      setLoading(false);
+    });
   }, []);
 
   function handleQueryChange(e) {
@@ -162,6 +188,14 @@ export default function Search() {
       runSearch(trimmed);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Clear the debounce timer on unmount so a pending setTimeout doesn't fire
+  // setSearchParams / setLoading after the component has left the tree.
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   }, []);
 
   const trimmed = query.trim();
@@ -217,17 +251,31 @@ export default function Search() {
       )}
 
       {showNoResults && (
-        <p className="text-prose-tertiary font-body italic text-center py-20">
-          Nothing matched &ldquo;{trimmed}&rdquo;. Try a different phrase.
-        </p>
+        <div className="text-center py-20 space-y-3">
+          <p className="text-prose-tertiary font-body italic">
+            Nothing matched &ldquo;{trimmed}&rdquo;. Try a different phrase.
+          </p>
+          {failedProviders.length > 0 && (
+            <p className="text-[12px] text-prose-tertiary font-body">
+              Some sources are unavailable right now ({failedProviders.join(', ')}).
+            </p>
+          )}
+        </div>
       )}
 
       {!loading && !error && results.length > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5">
-          {results.map((item) => (
-            <SearchCard key={`${item.workType}:${item.id}`} item={item} />
-          ))}
-        </div>
+        <>
+          {failedProviders.length > 0 && (
+            <p className="text-[12px] text-prose-tertiary mb-4 font-body">
+              Some sources are unavailable right now ({failedProviders.join(', ')}).
+            </p>
+          )}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5">
+            {results.map((item) => (
+              <SearchCard key={`${item.workType}:${item.id}`} item={item} />
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { quotesApi } from '../api/quotes.js';
 import Avatar from '../components/ui/Avatar.jsx';
+import Button from '../components/ui/Button.jsx';
 import Chip from '../components/ui/Chip.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import QuoteModal from '../components/QuoteModal.jsx';
@@ -66,30 +67,32 @@ export default function Profile() {
   const { user } = useAuth();
   const [quotes, setQuotes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(false);
   const [editingQuote, setEditingQuote] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deleteError, setDeleteError] = useState(null);
+  // Holds the pending auto-clear for deleteError so a stale timer from a prior
+  // failure can't fire and blank out a fresh failure's message.
+  const deleteErrorTimerRef = useRef(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadQuotes = useCallback(() => {
     setLoading(true);
-    setError(null);
+    setError(false);
     quotesApi
       .listMine({})
-      .then((res) => {
-        if (cancelled) return;
-        setQuotes(res.data.items ?? []);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setError("Couldn't load quotes. Try refreshing.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      .then((res) => setQuotes(res.data.items ?? []))
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    loadQuotes();
+  }, [loadQuotes]);
+
+  useEffect(() => {
     return () => {
-      cancelled = true;
+      if (deleteErrorTimerRef.current) clearTimeout(deleteErrorTimerRef.current);
     };
   }, []);
 
@@ -111,7 +114,7 @@ export default function Profile() {
       setQuotes((prev) => prev.map((q) => (q._id === updated._id ? updated : q)));
       closeModal();
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not save the quote.'));
+      console.warn('[profile] quote save failed:', extractErrorMessage(err, 'Could not save the quote.'));
       throw err;
     }
   }
@@ -119,11 +122,21 @@ export default function Profile() {
   async function handleConfirmDelete() {
     const id = confirmDeleteId;
     setConfirmDeleteId(null);
+    if (deleteErrorTimerRef.current) {
+      clearTimeout(deleteErrorTimerRef.current);
+      deleteErrorTimerRef.current = null;
+    }
+    setDeleteError(null);
     try {
       await quotesApi.delete(id);
       setQuotes((prev) => prev.filter((q) => q._id !== id));
     } catch (err) {
-      setError(extractErrorMessage(err, 'Could not delete the quote.'));
+      console.warn('[profile] quote delete failed:', extractErrorMessage(err, 'Could not delete the quote.'));
+      setDeleteError('Couldn’t remove that quote. Try again.');
+      deleteErrorTimerRef.current = setTimeout(() => {
+        setDeleteError(null);
+        deleteErrorTimerRef.current = null;
+      }, 3500);
     }
   }
 
@@ -189,6 +202,12 @@ export default function Profile() {
           </p>
         </div>
 
+        {deleteError && (
+          <p className="text-state-danger text-[13px] font-body italic">
+            {deleteError}
+          </p>
+        )}
+
         {loading && (
           <p className="text-prose-tertiary font-body italic text-[14px]">
             Loading your quotes…
@@ -196,7 +215,14 @@ export default function Profile() {
         )}
 
         {!loading && error && (
-          <p className="text-state-danger font-body text-[13px]">{error}</p>
+          <div className="space-y-3">
+            <p className="text-prose-secondary font-body italic text-[14px]">
+              Couldn&rsquo;t load your quotes. Try again in a moment.
+            </p>
+            <Button variant="secondary" size="sm" onClick={loadQuotes}>
+              Try again
+            </Button>
+          </div>
         )}
 
         {!loading && !error && quotes.length === 0 && (

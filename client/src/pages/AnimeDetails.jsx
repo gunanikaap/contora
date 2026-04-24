@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { animeApi } from '../api/anime.js';
 import { worksApi } from '../api/works.js';
@@ -27,7 +27,7 @@ export default function AnimeDetails() {
   const navigate = useNavigate();
   const [anime, setAnime] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [errorStatus, setErrorStatus] = useState(null);
   const [communityRating, setCommunityRating] = useState({ average: null, count: 0 });
   const [savedBusy, setSavedBusy] = useState(false);
   const [watchedBusy, setWatchedBusy] = useState(false);
@@ -45,18 +45,25 @@ export default function AnimeDetails() {
     };
   }
 
-  useEffect(() => {
+  const load = useCallback(() => {
     setLoading(true);
+    setErrorStatus(null);
     animeApi
       .getDetails(animeId)
       .then((res) => setAnime(res.data))
-      .catch((err) => setError(err.response?.data?.error ?? err.message))
+      .catch((err) => {
+        setErrorStatus(err.response?.status === 404 ? 404 : 'unreachable');
+      })
       .finally(() => setLoading(false));
     worksApi
       .getWorkRating('anime', String(animeId))
       .then((res) => setCommunityRating({ average: res.data.average, count: res.data.count }))
       .catch(() => {});
   }, [animeId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   async function handleRate(value) {
     if (!anime) return;
@@ -113,16 +120,34 @@ export default function AnimeDetails() {
     );
   }
 
-  if (error || !anime) {
+  if (errorStatus === 404 || (!errorStatus && !anime)) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
-        <p className="text-prose-secondary font-body">{error ?? 'Anime not found.'}</p>
-        <Link
-          to="/anime"
-          className="text-lavender hover:text-lavender-hover font-body transition-colors duration-200"
-        >
-          ← Back to Anime
-        </Link>
+        <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+          Couldn&rsquo;t find this anime.
+        </h1>
+        <p className="text-prose-secondary font-body italic max-w-[480px]">
+          This entry isn&rsquo;t in our archive &mdash; it may have been removed or never indexed.
+        </p>
+        <Button as={Link} to="/anime" variant="secondary" size="md">
+          Back to Anime
+        </Button>
+      </div>
+    );
+  }
+
+  if (errorStatus) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
+        <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+          Couldn&rsquo;t load this right now.
+        </h1>
+        <p className="text-prose-secondary font-body italic max-w-[480px]">
+          The connection&rsquo;s quiet for a moment. It&rsquo;s worth trying again.
+        </p>
+        <Button variant="primary" size="md" onClick={load}>
+          Try again
+        </Button>
       </div>
     );
   }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { worksApi } from '../api/works.js';
 import StarRating from '../components/ui/StarRating.jsx';
@@ -46,10 +46,12 @@ export default function Watched() {
   const [filter, setFilter] = useState('all');
   const [ratingsMap, setRatingsMap] = useState({});
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(false);
     Promise.all([worksApi.getConsumedList(), worksApi.getMyRatings()])
       .then(([watchedRes, ratingsRes]) => {
         setEntries(watchedRes.data.entries ?? []);
@@ -60,9 +62,13 @@ export default function Watched() {
         });
         setRatingsMap(map);
       })
-      .catch((err) => setError(err.response?.data?.error ?? err.message))
+      .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   function requestRemove(entry) {
     const key = entryKey(entry);
@@ -120,7 +126,16 @@ export default function Watched() {
         </div>
       )}
 
-      {error && <p className="text-state-danger font-body text-center py-16">{error}</p>}
+      {!loading && error && (
+        <div className="text-center py-16 space-y-4">
+          <p className="text-prose-secondary font-body italic max-w-[480px] mx-auto">
+            Couldn&rsquo;t load your watched list. Try again in a moment.
+          </p>
+          <Button variant="secondary" size="md" onClick={load}>
+            Try again
+          </Button>
+        </div>
+      )}
 
       {!loading && !error && entries.length === 0 && (
         <div className="text-center py-24 space-y-4">
