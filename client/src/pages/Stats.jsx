@@ -1,7 +1,57 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { statsApi } from '../api/stats.js';
-import MonthTracker from '../components/MonthTracker.jsx';
+
+const TRACKER_CELLS = [
+  { key: 'movie', icon: '🎬', label: 'Films' },
+  { key: 'tv',    icon: '📺', label: 'Series' },
+  { key: 'anime', icon: '🎌', label: 'Anime' },
+  { key: 'book',  icon: '📖', label: 'Books' },
+];
+
+function currentMonthKey() {
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+}
+
+function MonthCard({ month, isCurrent }) {
+  return (
+    <div className="bg-bg-surface border-[0.5px] border-border-subtle rounded-2xl p-5 md:p-6 transition-colors duration-300 ease-gentle hover:border-border-muted">
+      <div className="mb-5">
+        {isCurrent && (
+          <p className="text-[11px] text-cyan-accent uppercase tracking-[0.2em] font-body font-medium mb-2">
+            This month
+          </p>
+        )}
+        <h2 className="font-display italic text-[20px] text-prose-primary leading-[1.3]">
+          {month.label}
+        </h2>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-[2px] bg-border-subtle rounded-lg overflow-hidden">
+        {TRACKER_CELLS.map((cell) => {
+          const count = month.counts?.[cell.key] ?? 0;
+          const numeralColor = count === 0 ? 'text-prose-muted' : 'text-prose-primary';
+          return (
+            <div key={cell.key} className="bg-bg-surface px-3 py-4 text-center">
+              <div className="text-base mb-1.5 opacity-60">{cell.icon}</div>
+              <div
+                className={`font-display font-light text-[28px] leading-none mb-1.5 ${numeralColor}`}
+              >
+                {count}
+              </div>
+              <div className="text-[12px] md:text-micro text-prose-secondary uppercase tracking-[0.08em] font-body font-medium">
+                {cell.label}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export default function Stats() {
   const [months, setMonths] = useState([]);
@@ -16,42 +66,48 @@ export default function Stats() {
       .finally(() => setLoading(false));
   }, []);
 
+  const currentKey = currentMonthKey();
+
   return (
-    <div className="bg-gray-950 min-h-screen text-gray-100">
-      <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold">Your Tracker</h1>
-          <p className="text-sm text-gray-400">
-            Everything you've watched and read, month by month
-          </p>
+    <div className="max-w-[1100px] mx-auto px-5 md:px-8 py-10 md:py-14">
+      <header className="mb-10">
+        <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+          Your tracker
+        </h1>
+        <p className="text-[13px] text-prose-tertiary tracking-[0.03em] font-body mt-1 italic">
+          Everything you've watched and read, month by month.
+        </p>
+      </header>
+
+      {loading && (
+        <div className="flex justify-center py-32">
+          <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
         </div>
+      )}
 
-        {loading && (
-          <div className="flex justify-center py-16">
-            <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-          </div>
-        )}
+      {error && <p className="text-state-danger font-body text-center py-16">{error}</p>}
 
-        {error && <p className="text-red-400 text-center py-8">{error}</p>}
-
-        {!loading && !error && months.length === 0 && (
-          <p className="text-gray-500 text-center py-16">
-            Nothing tracked yet —{' '}
-            <Link to="/movies" className="text-indigo-400 hover:text-indigo-300">
-              mark something as watched
-            </Link>{' '}
-            to start your tracker.
+      {!loading && !error && months.length === 0 && (
+        <div className="text-center py-24 space-y-4">
+          <p className="text-prose-secondary font-body italic">
+            Nothing tracked yet.
           </p>
-        )}
+          <Link
+            to="/"
+            className="text-lavender hover:text-lavender-hover font-body transition-colors duration-200 text-[14px]"
+          >
+            Mark something as watched →
+          </Link>
+        </div>
+      )}
 
-        {!loading && !error && months.length > 0 && (
-          <div className="space-y-4 max-w-2xl">
-            {months.map((m) => (
-              <MonthTracker key={m.month} label={m.label} counts={m.counts} />
-            ))}
-          </div>
-        )}
-      </div>
+      {!loading && !error && months.length > 0 && (
+        <div className="max-w-[640px] mx-auto space-y-4">
+          {months.map((m) => (
+            <MonthCard key={m.month} month={m} isCurrent={m.month === currentKey} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

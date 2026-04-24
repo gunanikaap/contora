@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { personApi } from '../api/person.js';
+import Avatar from '../components/ui/Avatar.jsx';
+import Button from '../components/ui/Button.jsx';
 
 const SECTION_LABELS = { movie: 'Films', tv: 'TV', anime: 'Anime', book: 'Books' };
 
@@ -11,30 +13,43 @@ const DETAIL_PATH = {
   book: (id) => `/books/${encodeURIComponent(id)}`,
 };
 
-function formatLifespan(birthday, deathday) {
+function lifespanText(birthday, deathday) {
   const b = birthday?.slice(0, 4);
   const d = deathday?.slice(0, 4);
   if (b && d) return `${b} – ${d}`;
-  if (b) return `Born ${birthday}`;
-  if (d) return `Died ${deathday}`;
+  if (b) return `Born ${b}`;
+  if (d) return `Died ${d}`;
   return null;
 }
 
-function Avatar({ photoUrl, name }) {
-  if (photoUrl) {
-    return (
-      <img
-        src={photoUrl}
-        alt={name}
-        className="w-32 h-32 rounded-full object-cover shrink-0"
-      />
-    );
-  }
-  const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
+function WorkCard({ kind, work }) {
+  const to = DETAIL_PATH[kind](work.workId);
   return (
-    <div className="w-32 h-32 rounded-full bg-gray-800 flex items-center justify-center shrink-0 text-gray-500 text-3xl font-bold">
-      {initial}
-    </div>
+    <Link
+      to={to}
+      className="group block bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted"
+    >
+      {work.posterUrl ? (
+        <img
+          src={work.posterUrl}
+          alt={work.title}
+          className="w-full aspect-[2/3] object-cover"
+          loading="lazy"
+        />
+      ) : (
+        <div className="w-full aspect-[2/3] bg-bg-elevated flex items-center justify-center text-prose-muted text-[10px] font-body">
+          No poster
+        </div>
+      )}
+      <div className="p-3 space-y-1">
+        <p className="font-display text-[16px] leading-[1.25] text-prose-primary line-clamp-2">
+          {work.title}
+        </p>
+        {work.year && (
+          <p className="text-[12px] text-prose-tertiary font-body">{work.year}</p>
+        )}
+      </div>
+    </Link>
   );
 }
 
@@ -58,96 +73,92 @@ export default function Person() {
 
   if (loading) {
     return (
-      <div className="bg-gray-950 min-h-screen flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      <div className="flex items-center justify-center py-32">
+        <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-gray-950 min-h-screen flex flex-col items-center justify-center gap-4 text-gray-400 px-4 text-center">
-        <p>Couldn&apos;t load this person&apos;s details. They may be temporarily unavailable.</p>
-        <button
-          onClick={load}
-          className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded transition-colors"
-        >
+      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
+        <p className="text-prose-secondary font-body italic">
+          Couldn't load this person's details. They may be temporarily unavailable.
+        </p>
+        <Button variant="primary" size="md" onClick={load}>
           Retry
-        </button>
+        </Button>
       </div>
     );
   }
 
   const person = data?.person;
   const works = data?.works ?? { movie: [], tv: [], anime: [], book: [] };
-  const lifespan = formatLifespan(person?.birthday, person?.deathday);
-  const allEmpty = ['movie', 'tv', 'anime', 'book'].every((k) => (works[k] ?? []).length === 0);
+  const lifespan = lifespanText(person?.birthday, person?.deathday);
+  const allEmpty = ['movie', 'tv', 'anime', 'book'].every(
+    (k) => (works[k] ?? []).length === 0
+  );
 
   return (
-    <div className="bg-gray-950 min-h-screen text-gray-100">
-      <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-8">
-        <div className="flex flex-col sm:flex-row gap-6 items-start">
-          <Avatar photoUrl={person?.photoUrl} name={person?.name} />
-          <div className="space-y-3 min-w-0">
-            <div>
-              <h1 className="text-3xl font-bold">{person?.name || 'Unknown'}</h1>
-              {lifespan && <p className="text-sm text-gray-400 mt-1">{lifespan}</p>}
-            </div>
-            {person?.bio && (
-              <p className="text-gray-300 leading-relaxed max-w-3xl whitespace-pre-line">
-                {person.bio}
-              </p>
-            )}
-          </div>
+    <div className="max-w-[1100px] mx-auto px-5 md:px-8 py-10 md:py-14">
+      {/* Header */}
+      <header className="mb-12 flex flex-col md:flex-row gap-6 md:gap-10 md:items-start">
+        <Avatar
+          src={person?.photoUrl}
+          initials={person?.name}
+          alt={person?.name}
+          size="xl"
+          className="mx-auto md:mx-0"
+        />
+        <div className="flex-1 min-w-0 space-y-4">
+          {lifespan && (
+            <p className="text-[12px] text-cyan-accent uppercase tracking-[0.2em] font-body font-medium">
+              {lifespan}
+            </p>
+          )}
+          <h1 className="font-display font-normal text-[32px] md:text-[44px] tracking-[-0.01em] text-prose-primary leading-[1.1]">
+            {person?.name || 'Unknown'}
+          </h1>
+          {person?.bio && (
+            <p className="text-body-l text-prose-secondary max-w-[620px] font-body leading-[1.75] whitespace-pre-line">
+              {person.bio}
+            </p>
+          )}
         </div>
+      </header>
 
-        {allEmpty ? (
-          <p className="text-gray-500 text-center py-16">
-            No works found under this name.{' '}
-            <Link to="/" className="text-indigo-400 hover:text-indigo-300">
-              Back to home
-            </Link>
+      {allEmpty ? (
+        <div className="text-center py-24 space-y-4">
+          <p className="text-prose-secondary font-body italic">
+            No works found under this name.
           </p>
-        ) : (
-          ['movie', 'tv', 'anime', 'book'].map((kind) => {
+          <Link
+            to="/"
+            className="text-lavender hover:text-lavender-hover font-body transition-colors duration-200 text-[14px]"
+          >
+            ← Back home
+          </Link>
+        </div>
+      ) : (
+        <div className="space-y-12">
+          {['movie', 'tv', 'anime', 'book'].map((kind) => {
             const list = works[kind] ?? [];
             if (list.length === 0) return null;
             return (
-              <section key={kind} className="space-y-3">
-                <h2 className="text-xl font-semibold">{SECTION_LABELS[kind]}</h2>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+              <section key={kind} className="space-y-6">
+                <h2 className="font-display italic text-[22px] leading-[1.3] text-prose-primary">
+                  {SECTION_LABELS[kind]}
+                </h2>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-5">
                   {list.map((work) => (
-                    <Link
-                      key={work.workId}
-                      to={DETAIL_PATH[kind](work.workId)}
-                      className="block bg-gray-900 rounded-lg overflow-hidden hover:ring-1 hover:ring-indigo-500 transition"
-                    >
-                      {work.posterUrl ? (
-                        <img
-                          src={work.posterUrl}
-                          alt={work.title}
-                          className="w-full aspect-[2/3] object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="w-full aspect-[2/3] bg-gray-800 flex items-center justify-center text-gray-600 text-sm">
-                          No poster
-                        </div>
-                      )}
-                      <div className="p-2 space-y-0.5">
-                        <p className="text-white text-sm font-medium leading-tight line-clamp-2">
-                          {work.title}
-                        </p>
-                        {work.year && <p className="text-xs text-gray-500">{work.year}</p>}
-                      </div>
-                    </Link>
+                    <WorkCard key={work.workId} kind={kind} work={work} />
                   ))}
                 </div>
               </section>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
     </div>
   );
 }

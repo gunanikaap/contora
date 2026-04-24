@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { quotesApi } from '../api/quotes.js';
+import Avatar from '../components/ui/Avatar.jsx';
+import Chip from '../components/ui/Chip.jsx';
+import ChipType from '../components/ui/ChipType.jsx';
 import QuoteModal from '../components/QuoteModal.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
-import { TYPE_PILL, TYPE_LABEL } from '../utils/typeColors.js';
 
 const DETAIL_PATH = {
   movie: (id) => `/movies/${id}`,
@@ -18,6 +20,10 @@ function workDetailPath(workType, workId) {
   return build ? build(workId) : null;
 }
 
+function workTypeToChip(wt) {
+  return wt === 'movie' ? 'film' : wt;
+}
+
 function formatAttribution(speaker, context) {
   const parts = [];
   if (speaker) parts.push(speaker);
@@ -27,18 +33,29 @@ function formatAttribution(speaker, context) {
 
 function formatRelativeDate(dateString) {
   const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return null;
   const diffMs = Date.now() - date.getTime();
-  const sec = Math.round(diffMs / 1000);
+  const sec = Math.max(0, Math.round(diffMs / 1000));
   const min = Math.round(sec / 60);
   const hour = Math.round(min / 60);
   const day = Math.round(hour / 24);
+  const month = Math.round(day / 30);
+  const year = Math.round(day / 365);
 
-  if (sec < 60) return 'Just now';
+  if (sec < 60) return 'just now';
   if (min < 60) return `${min} minute${min === 1 ? '' : 's'} ago`;
   if (hour < 24) return `${hour} hour${hour === 1 ? '' : 's'} ago`;
-  if (day === 1) return 'Yesterday';
-  if (day < 7) return `${day} days ago`;
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (day === 1) return 'yesterday';
+  if (day < 30) return `${day} days ago`;
+  if (month < 12) return `${month} month${month === 1 ? '' : 's'} ago`;
+  return `${year} year${year === 1 ? '' : 's'} ago`;
+}
+
+function formatMemberSince(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 }
 
 function extractErrorMessage(err, fallback) {
@@ -66,7 +83,7 @@ export default function Profile() {
       })
       .catch(() => {
         if (cancelled) return;
-        setError('Couldn’t load quotes. Try refreshing.');
+        setError("Couldn't load quotes. Try refreshing.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -110,142 +127,136 @@ export default function Profile() {
     }
   }
 
-  return (
-    <div className="min-h-screen bg-gray-950 text-gray-100">
-      <div className="max-w-screen-xl mx-auto px-4 py-8 space-y-10">
-        {/* User card — kept at its existing compact width, top-left of the widened container. */}
-        <div className="bg-gray-900 border border-gray-800 rounded-lg p-8 w-full max-w-sm space-y-4">
-          <div className="flex items-center gap-4">
-            {user.avatar ? (
-              <img src={user.avatar} alt={user.username} className="w-14 h-14 rounded-full" />
-            ) : (
-              <div className="w-14 h-14 rounded-full bg-indigo-700 flex items-center justify-center text-xl font-bold">
-                {user.username[0].toUpperCase()}
-              </div>
-            )}
-            <div>
-              <p className="font-semibold text-lg">{user.username}</p>
-              <span
-                className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  user.role === 'admin'
-                    ? 'bg-indigo-700 text-indigo-200'
-                    : 'bg-gray-700 text-gray-300'
-                }`}
-              >
-                {user.role}
-              </span>
-            </div>
-          </div>
+  const memberSince = formatMemberSince(user?.createdAt);
 
-          <div className="space-y-2 text-sm text-gray-400">
-            <div className="flex justify-between">
-              <span>Email</span>
-              <span className="text-gray-200">{user.email}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Member since</span>
-              <span className="text-gray-200">
-                {new Date(user.createdAt).toLocaleDateString()}
-              </span>
-            </div>
+  return (
+    <div className="max-w-[1100px] mx-auto px-5 md:px-8 py-10 md:py-14">
+      {/* Identity */}
+      <header className="mb-12 flex items-start gap-5 md:gap-6">
+        <Avatar
+          src={user.avatar}
+          initials={user.username}
+          alt={user.username}
+          size="lg"
+        />
+        <div className="flex-1 min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+              {user.username}
+            </h1>
+            {user.role === 'admin' && <Chip variant="lavender">Admin</Chip>}
+          </div>
+          <p className="text-[13px] text-prose-tertiary tracking-[0.03em] font-body">
+            {user.email}
+            {memberSince && (
+              <>
+                <span className="text-prose-muted mx-2">·</span>
+                Member since {memberSince}
+              </>
+            )}
+          </p>
+          <div className="flex flex-wrap gap-3 pt-1 text-[13px] font-body">
+            <Link
+              to="/stats"
+              className="text-lavender hover:text-lavender-hover transition-colors duration-200"
+            >
+              Your tracker →
+            </Link>
+            <Link
+              to="/my-ratings"
+              className="text-lavender hover:text-lavender-hover transition-colors duration-200"
+            >
+              Your ratings →
+            </Link>
           </div>
         </div>
+      </header>
 
-        {/* Favorite quotes */}
-        <section className="max-w-3xl space-y-4">
-          <div className="space-y-1">
-            <h2 className="text-2xl font-semibold">Favorite quotes</h2>
-            <p className="text-sm text-gray-400">
-              Lines you&rsquo;ve saved from works you&rsquo;ve watched and read
-            </p>
-          </div>
+      {/* Favourite quotes aggregation */}
+      <section className="space-y-6 max-w-2xl">
+        <div>
+          <h2 className="font-display italic text-[22px] leading-[1.3] text-prose-primary">
+            Favourite quotes
+          </h2>
+          <p className="text-[13px] text-prose-tertiary tracking-[0.03em] font-body mt-1">
+            Lines you've saved across everything.
+          </p>
+        </div>
 
-          {loading && <p className="text-sm text-gray-500">Loading your quotes&hellip;</p>}
+        {loading && (
+          <p className="text-prose-tertiary font-body italic text-[14px]">
+            Loading your quotes…
+          </p>
+        )}
 
-          {!loading && error && (
-            <p className="text-sm text-red-400 bg-red-950/40 border border-red-900/50 rounded px-3 py-2">
-              {error}
-            </p>
-          )}
+        {!loading && error && (
+          <p className="text-state-danger font-body text-[13px]">{error}</p>
+        )}
 
-          {!loading && !error && quotes.length === 0 && (
-            <p className="text-sm text-gray-500 italic">
-              No quotes saved yet. When you add quotes from a movie, show, anime, or book,
-              they&rsquo;ll appear here.
-            </p>
-          )}
+        {!loading && !error && quotes.length === 0 && (
+          <p className="text-prose-secondary font-body italic text-[14px]">
+            No quotes saved yet. They'll appear here as you collect lines from works.
+          </p>
+        )}
 
-          {!loading && quotes.length > 0 && (
-            <ul className="space-y-3">
-              {quotes.map((quote) => {
-                const path = workDetailPath(quote.workType, quote.workId);
-                const label = TYPE_LABEL[quote.workType];
-                const pill = TYPE_PILL[quote.workType];
-                const isKnownType = Boolean(path && label && pill);
-
-                return (
-                  <li
-                    key={quote._id}
-                    className="relative bg-gray-900 border border-gray-800 rounded-lg p-4 pr-24 space-y-2"
-                  >
-                    <span
-                      className="absolute top-3 right-3 text-xs text-gray-500"
-                      title={new Date(quote.createdAt).toLocaleString()}
-                    >
-                      {formatRelativeDate(quote.createdAt)}
-                    </span>
-
-                    <blockquote className="text-gray-200 italic leading-relaxed whitespace-pre-wrap">
-                      &ldquo;{quote.text}&rdquo;
-                    </blockquote>
-
-                    {(quote.speaker || quote.context) && (
-                      <p className="text-xs text-gray-500">
-                        {formatAttribution(quote.speaker, quote.context)}
-                      </p>
-                    )}
-
-                    <p className="text-sm text-gray-400 flex flex-wrap items-center gap-2">
-                      <span>From</span>
-                      {isKnownType ? (
-                        <>
-                          <Link
-                            to={path}
-                            className="text-indigo-400 hover:text-indigo-300 font-medium"
-                          >
-                            {quote.workTitle}
-                          </Link>
-                          <span className={pill}>{label}</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="text-gray-300 font-medium">{quote.workTitle}</span>
-                          <span className="text-xs text-gray-500">Unknown work type</span>
-                        </>
-                      )}
+        {!loading && quotes.length > 0 && (
+          <ul className="space-y-7">
+            {quotes.map((quote) => {
+              const path = workDetailPath(quote.workType, quote.workId);
+              return (
+                <li
+                  key={quote._id}
+                  className="relative group pl-6 border-l-2 border-lavender"
+                >
+                  <p className="font-display italic font-light text-[18px] md:text-[22px] leading-[1.4] text-prose-primary whitespace-pre-wrap">
+                    {quote.text}
+                  </p>
+                  {(quote.speaker || quote.context) && (
+                    <p className="text-[12px] text-prose-secondary tracking-[0.03em] font-body mt-1.5">
+                      {formatAttribution(quote.speaker, quote.context)}
                     </p>
-
-                    <div className="flex gap-3 pt-1">
-                      <button
-                        onClick={() => openEditModal(quote)}
-                        className="text-xs text-gray-400 hover:text-indigo-300 transition-colors"
+                  )}
+                  <p className="text-[12px] text-prose-tertiary font-body mt-2 flex flex-wrap items-center gap-2">
+                    <span>From</span>
+                    {path ? (
+                      <Link
+                        to={path}
+                        className="text-prose-secondary hover:text-lavender transition-colors duration-200"
                       >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => setConfirmDeleteId(quote._id)}
-                        className="text-xs text-gray-400 hover:text-red-400 transition-colors"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
+                        {quote.workTitle}
+                      </Link>
+                    ) : (
+                      <span className="text-prose-secondary">{quote.workTitle}</span>
+                    )}
+                    {quote.workType && <ChipType type={workTypeToChip(quote.workType)} />}
+                  </p>
+                  {quote.createdAt && formatRelativeDate(quote.createdAt) && (
+                    <p className="text-[11px] text-prose-muted font-body mt-1">
+                      Saved {formatRelativeDate(quote.createdAt)}
+                    </p>
+                  )}
+                  <div className="absolute top-0 right-0 flex gap-3 text-[11px] font-body opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 ease-gentle">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(quote)}
+                      className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(quote._id)}
+                      className="text-prose-tertiary hover:text-state-danger transition-colors duration-200"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       <QuoteModal
         open={showModal}
