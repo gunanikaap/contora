@@ -26,7 +26,7 @@ import Person from './pages/Person.jsx';
 export default function App() {
   return (
     <AuthProvider>
-      <div className="min-h-screen bg-gray-950">
+      <div className="min-h-screen">
         <Navbar />
         <Routes>
           <Route path="/" element={<Home />} />

@@ -20,8 +20,8 @@ export default function AuthCallback() {
   }, [navigate, storeToken, refreshUser]);
 
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center text-gray-400">
-      Signing you in...
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
     </div>
   );
 }
