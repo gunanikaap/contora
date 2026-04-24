@@ -78,6 +78,8 @@ Semantic tones are muted-on-palette rather than garish. Error is soft pink, not 
 
 ## 3. Typography
 
+**On calibration.** The scale below reflects what was actually shipped across Phases 1 through 7B. Several originally-specced sizes were scaled down during Phase 3 review when the larger numbers felt oversized against the cosmic background and generous whitespace — the table documents production values rather than the initial speculation. Responsive pairs (`X / Y`) mean `md+ / below md`.
+
 ### 3.1 Font stacks
 
 ```css
@@ -94,9 +96,9 @@ Semantic tones are muted-on-palette rather than garish. Error is soft pink, not 
 | Name | Size | Line height | Weight | Font |
 |---|---|---|---|---|
 | Display XL | 72px | 1.05 | 300 | Fraunces |
-| Display L | 56px | 1.05 | 300 | Fraunces |
-| H1 | 40px | 1.1 | 400 | Fraunces |
-| H2 | 34px | 1.15 | 400 | Fraunces |
+| Display L | 56px / 36px | 1.05 | 300 | Fraunces |
+| H1 | 44px / 32px | 1.1 | 400 | Fraunces |
+| H2 | 26px | 1.2 | 400 | Fraunces |
 | H3 | 22px | 1.3 | 400 (italic for subsection) | Fraunces |
 | H4 | 18px | 1.35 | 400 | Fraunces |
 | Body L | 17px | 1.65 | 400 | Manrope |
@@ -104,6 +106,13 @@ Semantic tones are muted-on-palette rather than garish. Error is soft pink, not 
 | Body S | 14px | 1.55 | 400 | Manrope |
 | Caption | 12px | 1.5 | 500 | Manrope |
 | Micro | 11px | 1.4 | 500 | Manrope |
+
+**Usage notes:**
+- **Display XL (72px)** is reserved but not currently applied anywhere in the shipped app. Home's hero anchors on Display L, which proved to be the effective ceiling — 72px felt disproportionate against the cosmic background at any viewport tested.
+- **Display L (56px / 36px)** is Home's hero only. Category landing pages borrow the same scale (`md:text-display-l`) with a slightly taller mobile value (40px) because the one-word category titles ("Films", "Series") benefit from more weight.
+- **H1 (44px / 32px)** is the detail-page and person-page hero — deliberately one step below Display L because a detail page anchors on the work it's about, not on page identity.
+- **H2 (26px)** is the inline section-header scale used across Home ("Trending across CineVerse"), Stats, Watchlist, Watched, MyRatings, Search, and CategoryHomeLayout's per-section headings. The Phase 3 review found the originally-specced 34px oversized for this role in production; a `SectionHeader` component was built in Phase 2 but most surfaces ended up inlining `font-display text-[26px]` directly.
+- **H3 (22px italic)** is the subsection scale — "Cast & crew", "Similar works", "Favourite quotes", and the per-section headings inside CategoryHomeLayout. Italic is the rule here, not the exception.
 
 ### 3.3 Italic usage
 
@@ -551,6 +560,8 @@ Applying the design system to the existing app is done in phases. Each phase is 
 
 At any point, the app stays in a working but visually-mixed state. That's acceptable for a multi-day redesign as long as we never leave a page broken.
 
+**Migration complete.** The arc closed at Phase 7B — every user-facing page now renders on the unified aesthetic. Phase 7A brought the four category landing pages onto a shared `CategoryHomeLayout`; Phase 7B brought Search and Surprise across; this document amendment is Phase 8. The plan above is kept as historical record of how the migration was staged rather than as instruction for future work.
+
 ---
 
 ## 12. Do and don't
@@ -571,3 +582,130 @@ At any point, the app stays in a working but visually-mixed state. That's accept
 - Introduce a third accent color without explicit design review
 - Use font-weight 600 or 700 in Manrope (too heavy against the palette)
 - Animate anything that moves more than 4px or takes longer than 400ms
+
+---
+
+## 13. Shared layout patterns
+
+Three whole-page scaffolds and one semantic distinction emerged during the migration and now govern how new pages and components compose together. They belong here rather than in §7 because they describe page-level structure and cross-component meaning, not isolated primitives.
+
+### 13.1 DetailLayout
+
+**Location:** `client/src/components/DetailLayout.jsx` (introduced Phase 4)
+
+The unified scaffold for the four work-detail pages (movie, TV, anime, book). Normalises hero composition, section ordering, and typographic rhythm so leaf pages only handle data shaping and provider-specific state.
+
+**Slot API.** Named slots for parts that vary by provider:
+- `workType` + `title` + `metadata` + `poster` + `synopsis` — hero essentials
+- `tagline` — optional italic line below the H1
+- `ratingBlock`, `actionButtons` — below the synopsis
+- `trailerBlock`, `whereToBlock`, `castAndCrew`, `similarWorks`, `quotesSection` — rendered after the hero in that fixed order; any that are null are skipped silently
+- `extraMetaChips`, `footerLinks`, `backdrop`, `onBack` — optional extras
+
+**Composition.**
+- Container: `max-w-[1100px] mx-auto px-5 md:px-8 py-10 md:py-14` — the same container the library and category pages use
+- Hero: two-column grid `md:grid-cols-[240px_1fr]` with 24/40px gap — poster left, content stack right, stacks vertically below `md`
+- Hero title: H1 (44px md / 32px base), one step below Home's Display L because a detail page anchors on the work, not the page identity
+- Sections: `space-y-12` (48px) between each
+- Optional `backdrop` image fades full-bleed behind the hero at 25% opacity before dissolving into `bg-deep`
+
+**Usage pattern.** Leaf pages (`MovieDetails`, `TVDetails`, `AnimeDetails`, `BookDetails`) own their fetching, auth-gated interactions, and per-work state. They map provider-specific fields into the slots and pass them through. The layout renders; the leaf owns behaviour.
+
+### 13.2 CategoryHomeLayout
+
+**Location:** `client/src/components/CategoryHomeLayout.jsx` (introduced Phase 7A)
+
+The unified scaffold for category landing pages (`/movies`, `/tv`, `/anime`, `/books`). Each page is an eyebrow + Fraunces title + italic tagline hero followed by one or more sections of discovery cards.
+
+**Props.**
+- `kind` — `'movie' | 'tv' | 'anime' | 'book'`, drives ChipType dispatch and detail-path routing on cards
+- `eyebrow`, `title`, `tagline` — hero content
+- `sections` — array of `{ heading, items, loading, error, emptyMessage }`. `items` is an already-extracted array; the layout is envelope-agnostic
+- `onRetry` — called by the retry button when every section failed
+
+**Envelope handling.** The three provider response shapes — `.data.results` (TMDB), `.data.data` (Jikan), `.data.items` (Google Books) — are parsed in the leaf pages before they construct the `sections` prop. This keeps provider-specific parsing in the pages that already import the relevant API modules rather than leaking a switch statement into the shared layout.
+
+**Card composition.** Each card renders the same composition Home's Trending and SimilarWorks use: 2/3-aspect poster, ChipType chip, Fraunces 16px title, metadata, StarRating. The card is currently inlined inside the layout file — see §13.5.
+
+### 13.3 Auth page three-layer composition
+
+**Location:** `client/src/pages/Login.jsx`, `client/src/pages/Register.jsx` (introduced Phase 6)
+
+Authentication pages use a narrow centred composition that intentionally differs from the rest of the app. Three layers separated by vertical rhythm against the cosmic body:
+
+1. **Header** — cyan uppercase eyebrow ("Welcome back" / "Start your shelf") + Fraunces H1 + 1-line subtitle, centred, 32px bottom margin
+2. **Card-wrapped form** — `Card padding="lg"` wrapping labelled Inputs, primary submit Button, an `or` divider, and a secondary Google OAuth Button
+3. **Sibling-page link** — "Don't have an account? Create one" (or vice versa), centred on the cosmic body below the card
+
+**Constraints.**
+- Container: `max-w-[440px] mx-auto px-5 py-16` — narrower than the app's standard 1100px to focus attention
+- Cosmic body shows through between the three layers; that layering IS the depth (per §6)
+- No navbar changes; the global nav sits above
+
+### 13.4 Pull-quote vs diary-note
+
+Two places in the app render italic Fraunces text on a left border. They are NOT the same component and should not be conflated:
+
+| Treatment | Where | Border | Size | Colour | Meaning |
+|---|---|---|---|---|---|
+| **Pull-quote** | `QuotesSection` on detail pages, Profile's aggregated quotes | `border-l-2 border-lavender` | 22px md / 18px base, Fraunces italic light | `text-prose-primary` | Canonical words from the work — favourite lines the user saved |
+| **Diary note** | `MyRatings` row | `border-l-[0.5px] border-border-muted` | 15px md / 14px base, Fraunces italic | `text-prose-secondary` | The user's personal reflection on a work they rated |
+
+The visual distinction matters. A pull-quote is a fragment of the work speaking with authority — heavier lavender border, larger type, primary text colour. A diary note is a private reflection — thin muted border, body-size type, secondary colour. A future feature that displays "memorable text from a work" should join the pull-quote family; a feature that displays "user commentary on a work" should join the diary-note family.
+
+### 13.5 On the inlined discovery card
+
+Four places in the app render the same 2/3-aspect-poster card composition at the className level:
+- `TrendingCard` inside `Home.jsx`
+- `SimilarCard` inside `SimilarWorks.jsx`
+- `CategoryCard` inside `CategoryHomeLayout.jsx`
+- `SearchCard` inside `Search.jsx`
+
+Extraction into a shared `DiscoveryCard` was deliberately deferred across Phases 3, 4, 7A, and 7B to keep each redesign commit scoped to one page-shape at a time. A future cleanup phase can consolidate them. Until then: when editing any one of the four, check the others so they stay byte-for-byte consistent at the className level.
+
+---
+
+## 14. Editorial voice
+
+The content style that emerged across Home, the category pages, Search, Surprise, and auth is as much a part of the design as the colour palette. These principles document what shipped so future copy can match it without guessing.
+
+### 14.1 Positioning
+
+CineVerse is a personal archive, not a recommendation engine or a social platform. Copy treats the user as someone who cares about what they watch and read, and treats the catalogue as a library they're adding to. Taglines draw on gallery and archive metaphors ("quiet archive of hours", "reading shelf", "four libraries, one quiet query") because those frames carry the intended gravity. Avoid language borrowed from streaming marketing ("binge", "your next watch", "trending now" as a call-to-action) — it reads as promotional when the rest of the app is restrained.
+
+### 14.2 Grammar rules
+
+- **Sentence case everywhere** except small uppercase eyebrow labels with `0.12em`+ letter-spacing
+- **Italic Fraunces emphasis is sparing** — one taste moment per screen, usually a tagline or a mood word in a heading. Never decorative; never applied to body text or UI chrome
+- **No dev-speak** in user-facing strings. Words like *mapping*, *combo*, *endpoint*, *payload*, or references to implementation details have no place in visible copy. Describe what the user sees, not what the system does. (Phase 7B fix: Surprise's empty state previously read *"the mood-to-TV mapping doesn't exist for this combo"* — the kind of sentence to reject.)
+- **Content-type labels** are `Films / Series / Anime / Books` uniformly across the app. Not `Movies / TV / Anime / Books`, and not `Movie / TV Series / Anime / Book` (the pre-Phase 7A inconsistency)
+- **Empty states render as short literary sentences**, not "No results" labels. They should name the absence without apologising for it
+- **Error messages stay literary too** — *"Something broke while searching. Try again in a moment."* rather than *"Error 500: fetch failed"*
+
+### 14.3 Examples
+
+Lines currently shipped. Use them as calibration when drafting new copy.
+
+**Category page taglines** — the richest examples of the voice, one per content family:
+- Films — *A quiet archive of hours — the kind where time sits differently, and endings arrive on purpose.*
+- Series — *Stories that take seasons to tell — patience, accumulation, the slow shape of a life.*
+- Anime — *Frames worth returning to — drawn worlds that hold their weight in stillness and motion both.*
+- Books — *Paragraphs you underlined twice — slow stories that take longer to leave than to read.*
+
+**Signature lines elsewhere:**
+- Home hero — *Stories collected, **deliberately remembered***
+- Search tagline — *Films, series, anime, books — four libraries, one quiet query.*
+- Surprise subtitle — *Name a feeling and we'll find a story to meet it.*
+
+**Eyebrow conventions** (2-4 words, uppercase, cyan, `0.2em` letter-spacing):
+- Home — *A library of your own*
+- Films / Series / Anime / Books — *Cinema archive / Serial stories / Animated worlds / Reading shelf*
+- Search — *Find what you're after*
+- Surprise — *Discover something new*
+- Login — *Welcome back*
+
+### 14.4 When to break the voice
+
+- **Navigation and UI chrome** — button labels, form fields, menu items. *"Sign in"* is a button label; it doesn't need a literary treatment. Keep these literal and functional
+- **Error detail in dev tooling** — console warnings and debug output aren't user-facing copy and can speak their native language
+- **Status chips and metadata** — short labels like `NEW`, `IN YOUR LIBRARY`, `WATCHED` stay utilitarian; they're signals, not prose
