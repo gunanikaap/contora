@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import Button from './ui/Button.jsx';
 
 export default function ConfirmDialog({
   open,
@@ -11,15 +12,15 @@ export default function ConfirmDialog({
   onCancel,
 }) {
   const dialogRef = useRef(null);
-  const confirmBtnRef = useRef(null);
-  // Keep a stable ref so the keydown handler never goes stale
   const onCancelRef = useRef(onCancel);
   onCancelRef.current = onCancel;
 
   useEffect(() => {
     if (!open) return;
 
-    confirmBtnRef.current?.focus();
+    // Focus the confirm button (rendered last in the dialog).
+    const buttons = dialogRef.current?.querySelectorAll('button:not([disabled])') ?? [];
+    if (buttons.length > 0) buttons[buttons.length - 1].focus();
 
     function handleKey(e) {
       if (e.key === 'Escape') {
@@ -49,41 +50,44 @@ export default function ConfirmDialog({
 
   if (!open) return null;
 
+  const confirmVariant = variant === 'danger' ? 'destructive' : 'primary';
+
   return (
     <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[10px]"
+      style={{ backgroundColor: 'rgba(10, 11, 20, 0.7)' }}
       onClick={onCancel}
     >
       <div
         ref={dialogRef}
-        className="bg-gray-900 border border-gray-700 rounded-lg p-6 max-w-sm w-full space-y-4"
+        className="bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-8 max-w-[480px] w-full space-y-4"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
       >
-        <p id="confirm-dialog-title" className="text-white font-medium">
+        <h3
+          id="confirm-dialog-title"
+          className="font-display italic text-[22px] text-prose-primary leading-[1.3]"
+        >
           {title}
-        </p>
-        {message && <p className="text-gray-400 text-sm">{message}</p>}
-        <div className="flex gap-2 pt-1">
-          <button
-            onClick={onCancel}
-            className="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-200 text-sm font-medium py-2 rounded transition-colors"
-          >
+        </h3>
+        {message && (
+          <p className="text-body text-prose-secondary font-body leading-[1.6]">
+            {message}
+          </p>
+        )}
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
+          <Button variant="secondary" size="md" onClick={onCancel}>
             {cancelLabel}
-          </button>
-          <button
-            ref={confirmBtnRef}
+          </Button>
+          <Button
+            variant={confirmVariant}
+            size="md"
             onClick={onConfirm}
-            className={`flex-1 text-white text-sm font-medium py-2 rounded transition-colors ${
-              variant === 'danger'
-                ? 'bg-red-700 hover:bg-red-600'
-                : 'bg-indigo-700 hover:bg-indigo-600'
-            }`}
           >
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

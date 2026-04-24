@@ -263,6 +263,15 @@ export default function Profile() {
         initialQuote={editingQuote}
         onSave={handleSave}
         onClose={closeModal}
+        onDelete={
+          editingQuote
+            ? () => {
+                const id = editingQuote._id;
+                closeModal();
+                setConfirmDeleteId(id);
+              }
+            : undefined
+        }
       />
 
       <ConfirmDialog

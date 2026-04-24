@@ -1,17 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import Input from './ui/Input.jsx';
+import Textarea from './ui/Textarea.jsx';
+import Button from './ui/Button.jsx';
 
 const MAX_TEXT = 2000;
 const MAX_CONTEXT = 200;
 const MAX_SPEAKER = 100;
 
-export default function QuoteModal({ open, initialQuote, onSave, onClose }) {
+export default function QuoteModal({ open, initialQuote, onSave, onClose, onDelete }) {
   const isEdit = Boolean(initialQuote);
   const [text, setText] = useState('');
   const [context, setContext] = useState('');
   const [speaker, setSpeaker] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const textareaRef = useRef(null);
+  const textareaId = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -22,9 +25,9 @@ export default function QuoteModal({ open, initialQuote, onSave, onClose }) {
     setContext(initialQuote?.context ?? '');
     setSpeaker(initialQuote?.speaker ?? '');
     setSaving(false);
-    const t = setTimeout(() => textareaRef.current?.focus(), 0);
+    const t = setTimeout(() => document.getElementById(textareaId)?.focus(), 0);
     return () => clearTimeout(t);
-  }, [open, initialQuote]);
+  }, [open, initialQuote, textareaId]);
 
   // Escape closes, but not while a save is in flight (would strand the request).
   useEffect(() => {
@@ -39,8 +42,7 @@ export default function QuoteModal({ open, initialQuote, onSave, onClose }) {
   if (!open) return null;
 
   const trimmed = text.trim();
-  const textLen = text.length;
-  const overLimit = textLen > MAX_TEXT;
+  const overLimit = text.length > MAX_TEXT;
   const canSave = !saving && trimmed.length > 0 && !overLimit;
 
   async function handleSave() {
@@ -48,83 +50,105 @@ export default function QuoteModal({ open, initialQuote, onSave, onClose }) {
     setSaving(true);
     try {
       await onSave({ text: trimmed, context: context.trim(), speaker: speaker.trim() });
-      // Parent unmounts us on success. If it chose to keep us mounted (rare),
-      // the next open-cycle's reset effect will clear `saving`.
     } catch {
-      // Parent surfaces the error. We stay open so the typed text isn't lost.
       setSaving(false);
     }
   }
 
+  function handleDelete() {
+    if (saving) return;
+    onDelete?.();
+  }
+
   return (
     <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[10px]"
+      style={{ backgroundColor: 'rgba(10, 11, 20, 0.7)' }}
       onClick={saving ? undefined : onClose}
     >
       <div
-        className="bg-gray-900 border border-gray-700 rounded-lg p-6 max-w-lg w-full space-y-4"
+        className="bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-8 max-w-[480px] w-full space-y-5"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby="quote-modal-title"
       >
-        <p id="quote-modal-title" className="text-white font-medium">
-          {isEdit ? 'Edit quote' : 'Add quote'}
-        </p>
-
-        <div className="space-y-1">
-          <textarea
-            ref={textareaRef}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={5}
-            placeholder="The quote text..."
-            className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-indigo-500 resize-y"
-            aria-label="Quote text"
-          />
-          <div className="flex justify-end text-xs">
-            <span className={overLimit ? 'text-red-400' : 'text-gray-500'}>
-              {textLen} / {MAX_TEXT}
-            </span>
-          </div>
+        <div className="flex items-start justify-between gap-4">
+          <h3
+            id="quote-modal-title"
+            className="font-display italic text-[22px] text-prose-primary leading-[1.3]"
+          >
+            {isEdit ? 'Edit quote' : 'Add a quote'}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            aria-label="Close"
+            className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200 text-[20px] leading-none w-5 h-5 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            ×
+          </button>
         </div>
 
-        <input
-          type="text"
+        <Textarea
+          id={textareaId}
+          label="Quote"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="The quote text…"
+          maxLength={MAX_TEXT}
+          showCounter
+          error={overLimit ? `Quote must be ${MAX_TEXT} characters or fewer` : null}
+        />
+
+        <Input
+          label="Context"
           value={context}
           onChange={(e) => setContext(e.target.value)}
           maxLength={MAX_CONTEXT}
           placeholder="e.g. Chapter 5, Act 2, Episode 3"
-          className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-indigo-500"
-          aria-label="Context (optional)"
         />
 
-        <input
-          type="text"
+        <Input
+          label="Speaker"
           value={speaker}
           onChange={(e) => setSpeaker(e.target.value)}
           maxLength={MAX_SPEAKER}
           placeholder="Speaker or character name"
-          className="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-gray-100 text-sm focus:outline-none focus:border-indigo-500"
-          aria-label="Speaker (optional)"
         />
 
-        <div className="flex gap-2 pt-1">
-          <button
+        <div className="flex justify-end gap-3 pt-2">
+          <Button
+            variant="secondary"
+            size="md"
             onClick={onClose}
             disabled={saving}
-            className="flex-1 bg-gray-700 hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed text-gray-200 text-sm font-medium py-2 rounded transition-colors"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
             onClick={handleSave}
             disabled={!canSave}
-            className="flex-1 bg-indigo-700 hover:bg-indigo-600 disabled:bg-indigo-900 disabled:cursor-not-allowed text-white text-sm font-medium py-2 rounded transition-colors"
           >
-            {saving ? 'Saving…' : isEdit ? 'Update' : 'Save'}
-          </button>
+            {saving ? 'Saving…' : 'Save quote'}
+          </Button>
         </div>
+
+        {isEdit && onDelete && (
+          <div className="pt-3 border-t-[0.5px] border-border-subtle">
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={handleDelete}
+              disabled={saving}
+            >
+              Delete quote
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
