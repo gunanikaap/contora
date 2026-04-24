@@ -2,6 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { recommendApi } from '../api/recommend.js';
 import { weatherToMood } from '../utils/weatherMood.js';
+import Button from '../components/ui/Button.jsx';
+import Card from '../components/ui/Card.jsx';
+import ChipType from '../components/ui/ChipType.jsx';
+import StarRating from '../components/ui/StarRating.jsx';
+
+const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
 const MOODS = [
   { key: 'funny',        emoji: '😂', label: 'Funny' },
@@ -14,31 +20,28 @@ const MOODS = [
   { key: 'adventure',    emoji: '🗡️', label: 'Adventure' },
 ];
 
+// Type labels aligned with Phase 7A category page titles (Films / Series / Anime / Books)
+// rather than the pre-redesign "Movie / TV Series / Anime / Book".
 const TYPES = [
-  { key: 'movie', emoji: '🎬', label: 'Movie' },
-  { key: 'tv',    emoji: '📺', label: 'TV Series' },
-  { key: 'anime', emoji: '🌸', label: 'Anime' },
-  { key: 'book',  emoji: '📚', label: 'Book' },
+  { key: 'movie', emoji: '🎬', label: 'Films', singular: 'film' },
+  { key: 'tv',    emoji: '📺', label: 'Series', singular: 'series' },
+  { key: 'anime', emoji: '🌸', label: 'Anime', singular: 'anime' },
+  { key: 'book',  emoji: '📚', label: 'Books', singular: 'book' },
 ];
 
-// Same palette as MovieCard so the grid and the detail card speak the same
-// visual language for work-type identity.
-const TYPE_BORDER = {
-  movie: 'border-l-4 border-l-red-500',
-  tv:    'border-l-4 border-l-blue-500',
-  anime: 'border-l-4 border-l-purple-500',
-  book:  'border-l-4 border-l-amber-500',
-};
-
-function labelFor(moodKey) {
-  const entry = MOODS.find((m) => m.key === moodKey);
+function moodLabelFor(key) {
+  const entry = MOODS.find((m) => m.key === key);
   if (entry) return entry.label.toLowerCase();
-  return moodKey.replace(/_/g, '-');
+  return key.replace(/_/g, '-');
 }
 
-function typeLabelFor(workType) {
-  if (workType === 'tv') return 'TV series';
-  return workType;
+function typeSingularFor(key) {
+  const entry = TYPES.find((t) => t.key === key);
+  return entry ? entry.singular : key;
+}
+
+function workTypeToChip(wt) {
+  return wt === 'movie' ? 'film' : wt;
 }
 
 function detailPathFor(workType, id) {
@@ -46,6 +49,71 @@ function detailPathFor(workType, id) {
   if (workType === 'anime') return `/anime/${id}`;
   if (workType === 'tv')    return `/tv/${id}`;
   return `/movies/${id}`;
+}
+
+function ResultCard({ item, workType, moodLabel }) {
+  const title = item.title ?? item.name ?? item.title_english ?? '';
+  const dateStr = item.release_date ?? item.first_air_date ?? item.aired?.from;
+  const year = typeof dateStr === 'string' ? dateStr.slice(0, 4) : null;
+  const rawRating = typeof item.vote_average === 'number' ? item.vote_average : null;
+  const ratingLabel = rawRating ? rawRating.toFixed(1) : null;
+  const stars = rawRating ? Math.max(0, Math.min(5, Math.round(rawRating / 2))) : 0;
+  const posterSrc = item.poster_url
+    ?? (item.poster_path ? `${TMDB_IMG_BASE}${item.poster_path}` : null);
+  const synopsis = item.overview ?? item.synopsis ?? item.description ?? null;
+  const percentile =
+    typeof item.percentile_rank === 'number'
+      ? Math.max(1, Math.round(100 - item.percentile_rank))
+      : null;
+
+  return (
+    <div className="bg-bg-surface border-[0.5px] border-border-subtle rounded-2xl p-5 md:p-6">
+      <div className="flex flex-col md:flex-row gap-5 md:gap-8">
+        {posterSrc ? (
+          <img
+            src={posterSrc}
+            alt={title}
+            className="w-full md:w-40 aspect-[2/3] object-cover rounded-lg border-[0.5px] border-border-subtle self-center md:self-start md:shrink-0"
+          />
+        ) : (
+          <div className="w-full md:w-40 aspect-[2/3] bg-bg-elevated rounded-lg flex items-center justify-center text-prose-muted text-[12px] font-body self-center md:self-start md:shrink-0">
+            No poster
+          </div>
+        )}
+        <div className="flex-1 min-w-0 flex flex-col gap-3">
+          <ChipType type={workTypeToChip(workType)} />
+          <h2 className="font-display text-[24px] md:text-[28px] leading-[1.15] text-prose-primary">
+            {title}
+          </h2>
+          <div className="flex items-center gap-4 flex-wrap text-[13px] text-prose-secondary font-body">
+            {year && <span>{year}</span>}
+            {ratingLabel && (
+              <span className="flex items-center gap-2">
+                <StarRating value={stars} size="sm" readOnly />
+                <span>{ratingLabel}</span>
+              </span>
+            )}
+            {percentile !== null && (
+              <span className="text-[11px] text-cyan-accent uppercase tracking-[0.12em] font-body font-medium">
+                Top {percentile}% for {moodLabel}
+              </span>
+            )}
+          </div>
+          {synopsis && (
+            <p className="text-body text-prose-secondary font-body line-clamp-3 mt-1">
+              {synopsis}
+            </p>
+          )}
+          <Link
+            to={detailPathFor(workType, item.id)}
+            className="text-[14px] text-lavender hover:text-lavender-hover font-body transition-colors duration-200 mt-2 self-start"
+          >
+            View full details →
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function Surprise() {
@@ -80,6 +148,14 @@ export default function Surprise() {
     setScreen('mood');
   }
 
+  function handleBackToTypes() {
+    setSelectedType(null);
+    setItems([]);
+    setRerollIndex(0);
+    setError(null);
+    setScreen('type');
+  }
+
   async function fetchRecommendation(mood, workType) {
     setLoading(true);
     setError(null);
@@ -107,14 +183,6 @@ export default function Surprise() {
     setRerollIndex((i) => (i + 1) % items.length);
   }
 
-  function handlePickAnotherType() {
-    setSelectedType(null);
-    setItems([]);
-    setRerollIndex(0);
-    setError(null);
-    setScreen('type');
-  }
-
   function handleRetry() {
     if (selectedMood && selectedType) fetchRecommendation(selectedMood, selectedType);
   }
@@ -135,199 +203,199 @@ export default function Surprise() {
       const mood = weatherToMood(code, isDay === 1, temp);
       handleMoodSelect(mood);
     } catch {
-      setWeatherError('Could not detect weather. Pick a mood manually.');
+      setWeatherError('Could not detect the weather. Pick a mood manually.');
     } finally {
       setWeatherLoading(false);
     }
   }
 
-  // ─── Screen 1: mood selection ─────────────────────────────────────────
+  const containerCls = 'max-w-[900px] mx-auto px-5 md:px-8 py-10 md:py-14';
+
+  // ─── Screen 1: mood selection ───────────────────────────────────────────
   if (screen === 'mood') {
     return (
-      <div className="bg-gray-950 min-h-screen text-gray-100">
-        <div className="max-w-screen-xl mx-auto px-4 py-12 space-y-8">
-          <div className="text-center space-y-2">
-            <h1 className="text-3xl font-bold">What are you in the mood for?</h1>
-            <p className="text-gray-400">Pick a vibe and we'll find your next watch.</p>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-3xl mx-auto">
-            {MOODS.map((m) => (
-              <button
-                key={m.key}
-                onClick={() => handleMoodSelect(m.key)}
-                className="bg-gray-900 hover:bg-gray-800 border border-gray-800 hover:border-indigo-500 rounded-xl p-6 flex flex-col items-center gap-3 transition-all"
-              >
-                <span className="text-5xl">{m.emoji}</span>
-                <span className="text-sm font-medium text-gray-200">{m.label}</span>
-              </button>
-            ))}
-          </div>
+      <div className={containerCls}>
+        <section className="mb-10 md:mb-12 text-center">
+          <p className="text-[12px] text-cyan-accent uppercase tracking-[0.2em] font-body font-medium mb-5">
+            Discover something new
+          </p>
+          <h1 className="font-display font-light text-[32px] md:text-[40px] tracking-[-0.01em] text-prose-primary mb-5 leading-[1.1]">
+            What are you in the mood for?
+          </h1>
+          <p className="font-display italic text-body-l text-prose-secondary max-w-[520px] mx-auto">
+            Name a feeling and we&rsquo;ll find a story to meet it.
+          </p>
+        </section>
 
-          <div className="max-w-3xl mx-auto space-y-2">
-            <button
-              onClick={handleWeatherMood}
-              disabled={weatherLoading}
-              className="w-full bg-gray-900 hover:bg-gray-800 border border-gray-800 hover:border-indigo-500 rounded-xl p-4 flex items-center justify-center gap-3 transition-all disabled:opacity-50"
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-5 mb-6">
+          {MOODS.map((m) => (
+            <Card
+              key={m.key}
+              as="button"
+              type="button"
+              variant="interactive"
+              padding="lg"
+              onClick={() => handleMoodSelect(m.key)}
+              className="flex flex-col items-center gap-3 text-center"
             >
-              {weatherLoading ? (
-                <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <span className="text-2xl">🌦️</span>
-              )}
-              <span className="text-sm font-medium text-gray-200">Based on weather</span>
-            </button>
-            {weatherError && (
-              <p className="text-red-400 text-xs text-center">{weatherError}</p>
-            )}
-          </div>
+              <span className="text-4xl leading-none" aria-hidden="true">{m.emoji}</span>
+              <span className="font-display text-[16px] text-prose-primary leading-none">
+                {m.label}
+              </span>
+            </Card>
+          ))}
         </div>
+
+        <button
+          type="button"
+          onClick={handleWeatherMood}
+          disabled={weatherLoading}
+          className="w-full bg-bg-surface border-[0.5px] border-border-subtle rounded-xl px-6 py-5 flex items-center justify-center gap-3 transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {weatherLoading ? (
+            <div className="w-5 h-5 border-2 border-lavender border-t-transparent rounded-full animate-spin" />
+          ) : (
+            <span className="text-2xl leading-none" aria-hidden="true">🌦️</span>
+          )}
+          <span className="font-display italic text-[16px] text-prose-secondary">
+            Let the weather decide
+          </span>
+        </button>
+        {weatherError && (
+          <p className="text-state-danger text-[12px] font-body text-center mt-3">
+            {weatherError}
+          </p>
+        )}
       </div>
     );
   }
 
-  const moodLabel = labelFor(selectedMood);
+  const moodLabel = moodLabelFor(selectedMood);
 
-  // ─── Screen 2: type selection ─────────────────────────────────────────
+  // ─── Screen 2: type selection ───────────────────────────────────────────
   if (screen === 'type') {
     return (
-      <div className="bg-gray-950 min-h-screen text-gray-100">
-        <div className="max-w-screen-xl mx-auto px-4 py-12 space-y-8">
-          <button
-            onClick={handleBackToMoods}
-            className="text-sm text-gray-400 hover:text-white transition-colors"
-          >
-            ← Back to moods
-          </button>
-          <div className="text-center space-y-2">
-            <h1 className="text-3xl font-bold">
-              You're in a {moodLabel} mood. What do you want?
-            </h1>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-3xl mx-auto">
-            {TYPES.map((t) => (
-              <button
-                key={t.key}
-                onClick={() => handleTypeSelect(t.key)}
-                className="bg-gray-900 hover:bg-gray-800 border border-gray-800 hover:border-indigo-500 rounded-xl p-6 flex flex-col items-center gap-3 transition-all"
-              >
-                <span className="text-5xl">{t.emoji}</span>
-                <span className="text-sm font-medium text-gray-200">{t.label}</span>
-              </button>
-            ))}
-          </div>
+      <div className={containerCls}>
+        <button
+          type="button"
+          onClick={handleBackToMoods}
+          className="text-[13px] text-prose-tertiary hover:text-prose-primary font-body transition-colors duration-200 mb-6"
+        >
+          ← Return to moods
+        </button>
+        <section className="mb-10 md:mb-12 text-center">
+          <h1 className="font-display font-light text-[32px] md:text-[40px] tracking-[-0.01em] text-prose-primary leading-[1.15]">
+            You&rsquo;re in a{' '}
+            <em className="not-italic font-display italic text-lavender">{moodLabel}</em>
+            {' '}mood. What are you after?
+          </h1>
+        </section>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-5">
+          {TYPES.map((t) => (
+            <Card
+              key={t.key}
+              as="button"
+              type="button"
+              variant="interactive"
+              padding="lg"
+              onClick={() => handleTypeSelect(t.key)}
+              className="flex flex-col items-center gap-3 text-center"
+            >
+              <span className="text-4xl leading-none" aria-hidden="true">{t.emoji}</span>
+              <span className="font-display text-[16px] text-prose-primary leading-none">
+                {t.label}
+              </span>
+            </Card>
+          ))}
         </div>
       </div>
     );
   }
 
-  // ─── Screen 3: single result + reroll ─────────────────────────────────
-  const typeLabel = typeLabelFor(selectedType);
+  // ─── Screen 3: single result + reroll ───────────────────────────────────
+  const singularType = typeSingularFor(selectedType);
   const current = items[rerollIndex] ?? null;
 
   return (
-    <div className="bg-gray-950 min-h-screen text-gray-100">
-      <div className="max-w-screen-xl mx-auto px-4 py-12 space-y-6">
-        <h1 className="text-2xl font-bold text-center">
-          Here's a {typeLabel} for your {moodLabel} mood
-        </h1>
-
-        {loading && (
-          <div className="flex justify-center py-16 text-gray-400">
-            Finding a {typeLabel} for your {moodLabel} mood…
-          </div>
-        )}
-
-        {!loading && error && (
-          <div className="text-center py-16 space-y-3">
-            <p className="text-red-400">Couldn't reach the recommender. Try again?</p>
-            <button
-              onClick={handleRetry}
-              className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded transition-colors"
-            >
-              Retry
-            </button>
-          </div>
-        )}
-
-        {!loading && !error && items.length === 0 && (
-          <div className="text-center py-16 space-y-4">
-            <p className="text-gray-400 max-w-xl mx-auto">
-              No {typeLabel} matches your {moodLabel} mood. The mood-to-{typeLabel} mapping
-              doesn't exist for this combo (e.g., romantic TV). Try a different type.
-            </p>
-            <div className="flex gap-3 justify-center flex-wrap">
-              <button
-                onClick={handlePickAnotherType}
-                className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded transition-colors"
-              >
-                Pick another type
-              </button>
-              <button
-                onClick={resetToMood}
-                className="bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded transition-colors"
-              >
-                Pick a different mood
-              </button>
-            </div>
-          </div>
-        )}
-
-        {!loading && !error && current && (
-          <>
-            <div className={`bg-gray-900 rounded-lg overflow-hidden ${TYPE_BORDER[selectedType] ?? ''}`}>
-              <div className="flex flex-col md:flex-row">
-                {current.poster_url ? (
-                  <img
-                    src={current.poster_url}
-                    alt={current.title}
-                    className="w-full md:w-72 aspect-[2/3] md:aspect-auto object-cover shrink-0"
-                  />
-                ) : (
-                  <div className="w-full md:w-72 aspect-[2/3] bg-gray-800 flex items-center justify-center text-gray-600">
-                    No poster
-                  </div>
-                )}
-                <div className="flex-1 p-6 space-y-3">
-                  <h2 className="text-2xl font-bold leading-tight">{current.title}</h2>
-                  <div className="flex items-center gap-4 text-sm text-gray-400 flex-wrap">
-                    <span>{current.release_date?.slice(0, 4) ?? '—'}</span>
-                    <span className="flex items-center gap-1">
-                      <span className="text-yellow-400">★</span>
-                      {typeof current.vote_average === 'number' ? current.vote_average.toFixed(1) : 'N/A'}
-                    </span>
-                    {typeof current.percentile_rank === 'number' && (
-                      <span className="text-xs bg-gray-800 px-2 py-0.5 rounded">
-                        Top {Math.max(1, Math.round(100 - current.percentile_rank))}% for {moodLabel}
-                      </span>
-                    )}
-                  </div>
-                  <Link
-                    to={detailPathFor(selectedType, current.id)}
-                    className="inline-block text-indigo-400 hover:text-indigo-300 text-sm transition-colors"
-                  >
-                    View full details →
-                  </Link>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex gap-3 justify-center flex-wrap">
-              <button
-                onClick={handleReroll}
-                className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded transition-colors"
-              >
-                Show me another {typeLabel}
-              </button>
-              <button
-                onClick={resetToMood}
-                className="bg-gray-800 hover:bg-gray-700 text-gray-300 px-4 py-2 rounded transition-colors"
-              >
-                Pick a different mood
-              </button>
-            </div>
-          </>
-        )}
+    <div className={containerCls}>
+      <div className="flex flex-wrap gap-x-5 gap-y-2 mb-6 text-[13px]">
+        <button
+          type="button"
+          onClick={handleBackToMoods}
+          className="text-prose-tertiary hover:text-prose-primary font-body transition-colors duration-200"
+        >
+          ← Back to moods
+        </button>
+        <button
+          type="button"
+          onClick={handleBackToTypes}
+          className="text-prose-tertiary hover:text-prose-primary font-body transition-colors duration-200"
+        >
+          ← Back to types
+        </button>
       </div>
+
+      <section className="mb-8 md:mb-10 text-center">
+        <h1 className="font-display font-light text-[28px] md:text-[36px] tracking-[-0.01em] text-prose-primary leading-[1.15]">
+          A{' '}
+          <em className="not-italic font-display italic text-lavender">{singularType}</em>
+          {' '}for your{' '}
+          <em className="not-italic font-display italic text-lavender">{moodLabel}</em>
+          {' '}mood
+        </h1>
+      </section>
+
+      {loading && (
+        <p className="text-prose-tertiary font-body italic text-center py-20">
+          Looking for something that fits…
+        </p>
+      )}
+
+      {!loading && error && (
+        <div className="text-center py-20 space-y-4">
+          <p className="text-state-danger font-body italic">
+            The recommender is unreachable. Try again in a moment.
+          </p>
+          <Button variant="primary" size="md" onClick={handleRetry}>Retry</Button>
+        </div>
+      )}
+
+      {!loading && !error && items.length === 0 && (
+        <div className="text-center py-20 space-y-6">
+          <p className="text-prose-secondary font-body italic max-w-[480px] mx-auto">
+            Nothing in the archive quite fits {moodLabel} and {singularType} together. Try
+            a different type, or a different mood.
+          </p>
+          <div className="flex gap-3 justify-center flex-wrap">
+            <Button variant="primary" size="md" onClick={handleBackToTypes}>
+              Pick another type
+            </Button>
+            <Button variant="secondary" size="md" onClick={resetToMood}>
+              Pick a different mood
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {!loading && !error && current && (
+        <>
+          <ResultCard item={current} workType={selectedType} moodLabel={moodLabel} />
+          <div className="flex gap-3 justify-center flex-wrap mt-8">
+            <Button
+              variant="primary"
+              size="md"
+              onClick={handleReroll}
+              disabled={items.length <= 1}
+              title={items.length <= 1 ? 'Only one match for this combination' : undefined}
+            >
+              Show me another {singularType}
+            </Button>
+            <Button variant="secondary" size="md" onClick={resetToMood}>
+              Start over
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
