@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Textarea from './ui/Textarea.jsx';
 
 const SAVED_FLASH_MS = 1500;
 
 export default function RatingNoteField({ currentNote = '', onSave, disabled = false }) {
-  const id = useId();
   const [value, setValue] = useState(currentNote);
   const [savedFlash, setSavedFlash] = useState(false);
   const [error, setError] = useState(null);
@@ -32,27 +32,27 @@ export default function RatingNoteField({ currentNote = '', onSave, disabled = f
   }
 
   return (
-    <div className="space-y-1 w-full max-w-md">
-      <label htmlFor={id} className="text-xs text-gray-500">
-        Notes (optional)
-      </label>
-      <textarea
-        id={id}
+    <div className="w-full max-w-md">
+      <Textarea
+        label="Your note"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onBlur={handleBlur}
         disabled={disabled}
         maxLength={500}
+        showCounter
         placeholder="What did you think?"
-        rows={3}
-        className="w-full bg-gray-900 border border-gray-700 rounded p-2 text-sm text-gray-100 placeholder-gray-600 disabled:opacity-50 resize-y focus:outline-none focus:border-indigo-500"
+        error={error}
       />
-      <div className="flex items-center justify-between text-xs">
-        <span>
-          {savedFlash && <span className="text-emerald-400">Saved</span>}
-          {error && <span className="text-red-400">{error}</span>}
+      {/* Fixed-height row prevents layout shift as the Saved flash fades. */}
+      <div className="h-4 text-right">
+        <span
+          className={`text-[11px] text-state-success font-body transition-opacity duration-200 ${
+            savedFlash ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          Saved
         </span>
-        <span className="text-gray-500">{value.length} / 500</span>
       </div>
     </div>
   );

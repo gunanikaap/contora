@@ -3,6 +3,7 @@ import { useAuth } from '../hooks/useAuth.js';
 import { quotesApi } from '../api/quotes.js';
 import QuoteModal from './QuoteModal.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import Button from './ui/Button.jsx';
 
 function formatAttribution(speaker, context) {
   const parts = [];
@@ -86,7 +87,6 @@ export default function QuotesSection({ workType, workId }) {
       closeModal();
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not save the quote.'));
-      // Re-throw so QuoteModal catches and keeps itself open with the typed text.
       throw err;
     }
   }
@@ -104,52 +104,46 @@ export default function QuotesSection({ workType, workId }) {
   }
 
   return (
-    <div className="mt-8 max-w-xl space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">Your quotes</h2>
-        <button
-          onClick={openAddModal}
-          className="text-sm bg-indigo-700 hover:bg-indigo-600 text-white font-medium px-3 py-1.5 rounded transition-colors"
-        >
-          + Add a quote
-        </button>
-      </div>
+    <div className="space-y-5 max-w-2xl">
+      <h3 className="font-display italic text-[22px] leading-[1.3] text-prose-primary">
+        Favourite quotes
+      </h3>
 
       {error && (
-        <p className="text-sm text-red-400 bg-red-950/40 border border-red-900/50 rounded px-3 py-2">
-          {error}
-        </p>
+        <p className="text-[13px] text-state-danger font-body">{error}</p>
       )}
 
       {quotes.length === 0 ? (
-        <p className="text-sm text-gray-500 italic">
-          No quotes saved yet. Save your favorite lines.
+        <p className="text-[14px] italic text-prose-secondary font-body">
+          No quotes saved yet.
         </p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-7">
           {quotes.map((quote) => (
             <li
               key={quote._id}
-              className="bg-gray-900 border border-gray-800 rounded-lg p-4 space-y-2"
+              className="relative group pl-6 border-l-2 border-lavender"
             >
-              <blockquote className="text-gray-200 italic leading-relaxed whitespace-pre-wrap">
-                “{quote.text}”
-              </blockquote>
+              <p className="font-display italic font-light text-[18px] md:text-[22px] leading-[1.4] text-prose-primary whitespace-pre-wrap">
+                {quote.text}
+              </p>
               {(quote.speaker || quote.context) && (
-                <p className="text-xs text-gray-500">
+                <p className="text-[12px] text-prose-secondary tracking-[0.03em] font-body mt-1.5">
                   {formatAttribution(quote.speaker, quote.context)}
                 </p>
               )}
-              <div className="flex gap-3 pt-1">
+              <div className="absolute top-0 right-0 flex gap-3 text-[11px] font-body opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 ease-gentle">
                 <button
+                  type="button"
                   onClick={() => openEditModal(quote)}
-                  className="text-xs text-gray-400 hover:text-indigo-300 transition-colors"
+                  className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200"
                 >
                   Edit
                 </button>
                 <button
+                  type="button"
                   onClick={() => setConfirmDeleteId(quote._id)}
-                  className="text-xs text-gray-400 hover:text-red-400 transition-colors"
+                  className="text-prose-tertiary hover:text-state-danger transition-colors duration-200"
                 >
                   Delete
                 </button>
@@ -158,6 +152,10 @@ export default function QuotesSection({ workType, workId }) {
           ))}
         </ul>
       )}
+
+      <Button variant="secondary" size="sm" onClick={openAddModal}>
+        Add a favourite quote
+      </Button>
 
       <QuoteModal
         open={showModal}

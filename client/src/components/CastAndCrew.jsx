@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
+import Avatar from './ui/Avatar.jsx';
 
 const ROLE_PHRASING = {
   Director: 'Directed by',
@@ -11,7 +12,7 @@ const ROLE_PHRASING = {
 };
 
 function rolePhrasing(role) {
-  return ROLE_PHRASING[role] ?? `${role}:`;
+  return ROLE_PHRASING[role] ?? role;
 }
 
 function personHref(member) {
@@ -27,23 +28,10 @@ function groupCrewByRole(crew) {
   return groups;
 }
 
-function Avatar({ profileUrl, name }) {
-  if (profileUrl) {
-    return (
-      <img
-        src={profileUrl}
-        alt={name}
-        className="w-16 h-16 rounded-full object-cover mx-auto"
-        loading="lazy"
-      />
-    );
-  }
-  const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
-  return (
-    <div className="w-16 h-16 rounded-full bg-gray-800 flex items-center justify-center mx-auto text-gray-500 text-lg font-bold">
-      {initial}
-    </div>
-  );
+function sectionTitle(hasCast, hasCrew) {
+  if (hasCast && hasCrew) return 'Cast & crew';
+  if (hasCast) return 'Cast';
+  return 'Credits';
 }
 
 export default function CastAndCrew({ credits }) {
@@ -55,47 +43,59 @@ export default function CastAndCrew({ credits }) {
   const crewGroups = [...groupCrewByRole(crew).entries()];
 
   return (
-    <div className="mt-10 space-y-4">
-      <h2 className="text-xl font-semibold">Cast &amp; Crew</h2>
+    <div className="space-y-6">
+      <h3 className="font-display italic text-[22px] leading-[1.3] text-prose-primary">
+        {sectionTitle(cast.length > 0, crew.length > 0)}
+      </h3>
 
       {crewGroups.length > 0 && (
-        <div className="text-sm text-gray-400 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          {crewGroups.map(([role, members], i) => (
-            <span key={role}>
-              {i > 0 && <span className="text-gray-600 mr-2">·</span>}
-              <span className="text-gray-500">{rolePhrasing(role)}</span>{' '}
-              <span className="text-gray-200">
+        <div className="flex flex-wrap gap-x-8 gap-y-4">
+          {crewGroups.map(([role, members]) => (
+            <div key={role}>
+              <p className="text-[10px] uppercase tracking-[0.15em] text-prose-tertiary font-body font-medium">
+                {rolePhrasing(role)}
+              </p>
+              <p className="text-[14px] font-body font-medium text-prose-primary mt-1">
                 {members.map((m, j) => (
                   <Fragment key={`${m.provider}:${m.id}`}>
-                    {j > 0 && ', '}
+                    {j > 0 && <span className="text-prose-tertiary">, </span>}
                     <Link
                       to={personHref(m)}
-                      className="hover:text-indigo-400 hover:underline"
+                      className="border-b-[0.5px] border-transparent hover:text-lavender hover:border-lavender transition-[color,border-color] duration-200 ease-gentle"
                     >
                       {m.name}
                     </Link>
                   </Fragment>
                 ))}
-              </span>
-            </span>
+              </p>
+            </div>
           ))}
         </div>
       )}
 
       {cast.length > 0 && (
-        <div className="flex gap-4 overflow-x-auto pb-2">
+        <div className="flex gap-5 overflow-x-auto pb-2 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {cast.map((member) => (
             <Link
               key={`${member.provider}:${member.id}`}
               to={personHref(member)}
-              className="shrink-0 w-20 text-center space-y-1 group"
+              className="shrink-0 w-[110px] text-center space-y-2 snap-start group"
             >
-              <Avatar profileUrl={member.profileUrl} name={member.name} />
-              <p className="text-xs text-gray-200 leading-tight group-hover:text-indigo-400">
+              <Avatar
+                src={member.profileUrl}
+                initials={member.name}
+                alt={member.name}
+                size="lg"
+                interactive
+                className="mx-auto"
+              />
+              <p className="text-[13px] font-body font-medium text-prose-primary leading-tight line-clamp-2 group-hover:text-lavender transition-colors duration-200 ease-gentle">
                 {member.name}
               </p>
               {member.character && (
-                <p className="text-xs text-gray-500 leading-tight">{member.character}</p>
+                <p className="text-[11px] italic text-prose-secondary leading-tight truncate font-body">
+                  {member.character}
+                </p>
               )}
             </Link>
           ))}
