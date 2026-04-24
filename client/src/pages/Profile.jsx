@@ -168,6 +168,12 @@ export default function Profile() {
             >
               Your ratings →
             </Link>
+            <Link
+              to="/settings"
+              className="text-lavender hover:text-lavender-hover transition-colors duration-200"
+            >
+              Settings →
+            </Link>
           </div>
         </div>
       </header>
