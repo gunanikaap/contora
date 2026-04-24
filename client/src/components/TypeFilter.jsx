@@ -8,20 +8,24 @@ const FILTERS = [
 
 export default function TypeFilter({ value, onChange }) {
   return (
-    <div className="flex gap-2">
-      {FILTERS.map(({ key, label }) => (
-        <button
-          key={key}
-          onClick={() => onChange(key)}
-          className={`text-sm px-3 py-1 rounded transition-colors ${
-            value === key
-              ? 'bg-indigo-700 text-white'
-              : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-          }`}
-        >
-          {label}
-        </button>
-      ))}
+    <div className="flex gap-1 flex-wrap">
+      {FILTERS.map(({ key, label }) => {
+        const active = value === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onChange(key)}
+            className={`text-[11px] font-body font-medium uppercase tracking-[0.1em] px-3 py-[6px] rounded-full transition-colors duration-200 ease-gentle ${
+              active
+                ? 'bg-lavender/15 text-lavender'
+                : 'text-prose-tertiary hover:text-prose-primary'
+            }`}
+          >
+            {label}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { worksApi } from '../api/works.js';
 import StarRating from '../components/ui/StarRating.jsx';
+import Button from '../components/ui/Button.jsx';
+import ChipType from '../components/ui/ChipType.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 import { consumeLabel } from '../utils/consumeLabel.js';
-import { TYPE_BORDER, TYPE_PILL, TYPE_LABEL } from '../utils/typeColors.js';
 import { RUNTIME_BUCKETS } from '../utils/runtime.js';
 
 const VALID_WORK_TYPES = ['movie', 'tv', 'anime', 'book'];
@@ -22,6 +23,10 @@ function entryKey(entry) {
   return `${entryWorkType(entry)}:${entryId(entry)}`;
 }
 
+function workTypeToChip(wt) {
+  return wt === 'movie' ? 'film' : wt;
+}
+
 function detailsPath(entry) {
   const id = entryId(entry);
   const wt = entryWorkType(entry);
@@ -29,6 +34,14 @@ function detailsPath(entry) {
   if (wt === 'anime') return `/anime/${id}`;
   if (wt === 'tv') return `/tv/${id}`;
   return `/movies/${id}`;
+}
+
+function formatRuntime(min) {
+  if (!min || min <= 0) return null;
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
 export default function Watchlist() {
@@ -70,7 +83,6 @@ export default function Watchlist() {
     setModalBusy(true);
     try {
       if (withRating && promptRating) {
-        // Rating creation auto-upserts Consumed and removes SavedForLater (backend contract)
         await worksApi.rate({ workId: id, workType, value: promptRating, movieSnapshot });
       } else {
         await worksApi.markConsumed({ workId: id, workType, movieSnapshot });
@@ -122,164 +134,210 @@ export default function Watchlist() {
       ? 'No items match the current filters'
       : undefined;
 
-  // addLabel = "Mark as Read" | "Mark as Watched"; modalVerb strips the
-  // "as " so button copy reads "mark read" / "mark watched" (lowercase mid-sentence).
   const modalAddLabel = promptEntry
     ? consumeLabel(entryWorkType(promptEntry)).addLabel
     : '';
   const modalVerb = modalAddLabel.toLowerCase().replace('as ', '');
 
   return (
-    <div className="bg-gray-950 min-h-screen text-gray-100">
-      <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-6">
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <h1 className="text-2xl font-bold">My Watchlist</h1>
+    <div className="max-w-[1100px] mx-auto px-5 md:px-8 py-10 md:py-14">
+      <header className="mb-8 space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
+          <div>
+            <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+              Your watchlist
+            </h1>
             {!loading && !error && (
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  onClick={handleSurprise}
-                  disabled={pickable.length === 0}
-                  title={surpriseTitle}
-                  className="bg-indigo-700 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium px-3 py-1.5 rounded transition-colors"
-                >
-                  🎲 Surprise me
-                </button>
-                {entries.length > 0 && (
-                  <TypeFilter value={filter} onChange={setFilter} />
-                )}
-              </div>
+              <p className="text-[13px] text-prose-tertiary tracking-[0.03em] font-body mt-1">
+                {entries.length === 0
+                  ? 'Saved for later, whenever you like.'
+                  : `${entries.length} ${entries.length === 1 ? 'work' : 'works'} saved for later.`}
+              </p>
             )}
           </div>
           {!loading && !error && entries.length > 0 && (
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex gap-2">
-                {RUNTIME_BUCKETS.map((bucket) => (
-                  <button
-                    key={bucket.key}
-                    onClick={() => setRuntimeFilter(bucket.key)}
-                    className={`text-sm px-3 py-1 rounded transition-colors ${
-                      runtimeFilter === bucket.key
-                        ? 'bg-indigo-700 text-white'
-                        : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-                    }`}
-                  >
-                    {bucket.label}
-                  </button>
-                ))}
-              </div>
-              <span className="text-xs text-gray-500">
-                Movie = film length · TV/Anime = one episode · Book = reading time
-              </span>
-            </div>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={handleSurprise}
+              disabled={pickable.length === 0}
+              title={surpriseTitle}
+            >
+              🎲 Surprise me
+            </Button>
           )}
         </div>
 
-        {loading && (
-          <div className="flex justify-center py-16">
-            <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+        {!loading && !error && entries.length > 0 && (
+          <div className="space-y-3">
+            <TypeFilter value={filter} onChange={setFilter} />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="flex gap-1 flex-wrap">
+                {RUNTIME_BUCKETS.map((bucket) => {
+                  const active = runtimeFilter === bucket.key;
+                  return (
+                    <button
+                      key={bucket.key}
+                      type="button"
+                      onClick={() => setRuntimeFilter(bucket.key)}
+                      className={`text-[11px] font-body font-medium uppercase tracking-[0.1em] px-3 py-[6px] rounded-full transition-colors duration-200 ease-gentle ${
+                        active
+                          ? 'bg-cyan-accent/10 text-cyan-accent'
+                          : 'text-prose-tertiary hover:text-prose-primary'
+                      }`}
+                    >
+                      {bucket.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-[11px] text-prose-muted font-body">
+                Movie = film length · TV/Anime = one episode · Book = reading time
+              </span>
+            </div>
           </div>
         )}
+      </header>
 
-        {error && <p className="text-red-400 text-center py-8">{error}</p>}
+      {loading && (
+        <div className="flex justify-center py-32">
+          <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
+        </div>
+      )}
 
-        {!loading && !error && entries.length === 0 && (
-          <p className="text-gray-500 text-center py-16">
-            Your watchlist is empty. Browse movies or TV to add some.
+      {error && <p className="text-state-danger font-body text-center py-16">{error}</p>}
+
+      {!loading && !error && entries.length === 0 && (
+        <div className="text-center py-24 space-y-4">
+          <p className="text-prose-secondary font-body italic">
+            Your watchlist is empty.
           </p>
-        )}
+          <Link
+            to="/"
+            className="text-lavender hover:text-lavender-hover font-body transition-colors duration-200 text-[14px]"
+          >
+            Browse what's on →
+          </Link>
+        </div>
+      )}
 
-        {!loading && !error && entries.length > 0 && visible.length === 0 && (
-          <p className="text-gray-500 text-center py-16">
-            No {filter === 'book' ? 'books' : filter === 'anime' ? 'anime' : filter === 'tv' ? 'TV shows' : 'movies'} in your watchlist.
-          </p>
-        )}
+      {!loading && !error && entries.length > 0 && visible.length === 0 && (
+        <p className="text-prose-tertiary font-body italic text-center py-16">
+          No {filter === 'book' ? 'books' : filter === 'anime' ? 'anime' : filter === 'tv' ? 'TV shows' : 'movies'} in your watchlist.
+        </p>
+      )}
 
-        {!loading && !error && visible.length > 0 && visibleByRuntime.length === 0 && (
-          <p className="text-gray-500 text-center py-16">
-            No items match the selected runtime.
-          </p>
-        )}
+      {!loading && !error && visible.length > 0 && visibleByRuntime.length === 0 && (
+        <p className="text-prose-tertiary font-body italic text-center py-16">
+          No items match the selected runtime.
+        </p>
+      )}
 
-        {!loading && !error && visibleByRuntime.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {visibleByRuntime.map((entry) => {
-              const wt = entryWorkType(entry);
-              const key = entryKey(entry);
-              const busy = busyKeys.has(key);
-              const posterSrc = resolvePosterSrc(entry.movieSnapshot?.posterPath);
-              return (
-                <div key={entry._id} className={`bg-gray-900 rounded-lg overflow-hidden ${TYPE_BORDER[wt] ?? ''}`}>
-                  <Link to={detailsPath(entry)} className="block relative">
+      {!loading && !error && visibleByRuntime.length > 0 && (
+        <ul className="space-y-3">
+          {visibleByRuntime.map((entry) => {
+            const wt = entryWorkType(entry);
+            const key = entryKey(entry);
+            const busy = busyKeys.has(key);
+            const posterSrc = resolvePosterSrc(entry.movieSnapshot?.posterPath);
+            const title = entry.movieSnapshot?.title ?? 'Unknown';
+            const releaseYear = entry.movieSnapshot?.releaseDate?.slice(0, 4) ?? null;
+            const runtime = formatRuntime(entry.movieSnapshot?.runtime);
+            return (
+              <li
+                key={entry._id}
+                className="bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-4 md:p-5 transition-colors duration-300 ease-gentle hover:border-border-muted"
+              >
+                <div className="flex gap-4 md:gap-5">
+                  <Link to={detailsPath(entry)} className="shrink-0 group">
                     {posterSrc ? (
                       <img
                         src={posterSrc}
-                        alt={entry.movieSnapshot.title}
-                        className="w-full aspect-[2/3] object-cover hover:opacity-90 transition-opacity"
+                        alt={title}
+                        className="w-16 md:w-20 aspect-[2/3] object-cover rounded-md border-[0.5px] border-border-subtle group-hover:border-border-muted transition-colors duration-200"
                         loading="lazy"
                       />
                     ) : (
-                      <div className="w-full aspect-[2/3] bg-gray-800 flex items-center justify-center text-gray-600 text-sm">
+                      <div className="w-16 md:w-20 aspect-[2/3] bg-bg-elevated rounded-md flex items-center justify-center text-prose-muted text-[10px] font-body">
                         No poster
                       </div>
                     )}
-                    {TYPE_PILL[wt] && (
-                      <span className={`absolute top-2 right-2 z-10 ${TYPE_PILL[wt]}`}>
-                        {TYPE_LABEL[wt]}
-                      </span>
-                    )}
                   </Link>
-                  <div className="p-3 space-y-2">
-                    <p className="text-white text-sm font-medium leading-tight line-clamp-2">
-                      {entry.movieSnapshot?.title ?? 'Unknown'}
-                    </p>
-                    <button
-                      onClick={() => openPrompt(entry)}
-                      disabled={busy}
-                      className="w-full text-xs bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white px-2 py-1.5 rounded transition-colors"
+                  <div className="flex-1 min-w-0 flex flex-col gap-2">
+                    <ChipType type={workTypeToChip(wt)} />
+                    <Link
+                      to={detailsPath(entry)}
+                      className="font-display text-[18px] md:text-[20px] leading-[1.25] text-prose-primary line-clamp-2 hover:text-lavender transition-colors duration-200"
                     >
-                      ✓ {consumeLabel(wt).addLabel}
-                    </button>
-                    <button
-                      onClick={() => handleRemove(entry)}
-                      disabled={busy}
-                      className="text-xs text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
-                    >
-                      Remove from Watchlist
-                    </button>
+                      {title}
+                    </Link>
+                    {(releaseYear || runtime) && (
+                      <p className="text-[12px] text-prose-tertiary font-body">
+                        {[releaseYear, runtime].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => openPrompt(entry)}
+                        disabled={busy}
+                      >
+                        {consumeLabel(wt).addLabel}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRemove(entry)}
+                        disabled={busy}
+                      >
+                        Remove
+                      </Button>
+                    </div>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-      {/* Mark as Watched modal */}
+      {/* Mark as watched modal — design-system §7.7 */}
       {promptEntry && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 border border-gray-700 rounded-lg p-6 max-w-sm w-full space-y-4">
-            <p className="text-white font-medium">{modalAddLabel}</p>
-            <p className="text-gray-400 text-sm">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[10px]"
+          style={{ backgroundColor: 'rgba(10, 11, 20, 0.7)' }}
+        >
+          <div className="bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-8 max-w-[480px] w-full space-y-5">
+            <h3 className="font-display italic text-[22px] text-prose-primary leading-[1.3]">
+              {modalAddLabel}
+            </h3>
+            <p className="text-body-l text-prose-secondary font-body">
               Would you like to rate{' '}
-              <span className="text-white">{promptEntry.movieSnapshot?.title}</span>?
+              <span className="text-prose-primary">{promptEntry.movieSnapshot?.title}</span>?
             </p>
-            <StarRating value={promptRating} onRate={setPromptRating} size="lg" />
+            <div className="py-2">
+              <StarRating value={promptRating} onRate={setPromptRating} size="lg" />
+            </div>
             <div className="flex flex-col gap-2 pt-1">
-              <button
+              <Button
+                variant="primary"
+                size="md"
                 onClick={() => handleSubmitWatched(true)}
                 disabled={!promptRating || modalBusy}
-                className="w-full bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white text-sm font-medium py-2 rounded transition-colors"
+                className="w-full"
               >
-                Submit rating & {modalVerb}
-              </button>
-              <button
+                Submit rating &amp; {modalVerb}
+              </Button>
+              <Button
+                variant="secondary"
+                size="md"
                 onClick={() => handleSubmitWatched(false)}
                 disabled={modalBusy}
-                className="w-full bg-gray-700 hover:bg-gray-600 disabled:opacity-50 text-gray-200 text-sm font-medium py-2 rounded transition-colors"
+                className="w-full"
               >
                 Skip — just {modalVerb}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

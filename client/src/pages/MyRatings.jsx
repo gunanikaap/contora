@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { worksApi } from '../api/works.js';
 import StarRating from '../components/ui/StarRating.jsx';
+import Button from '../components/ui/Button.jsx';
+import ChipType from '../components/ui/ChipType.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
-import { TYPE_BORDER, TYPE_PILL, TYPE_LABEL } from '../utils/typeColors.js';
 
 function ratingId(r) {
   return r?.workId ?? (r?.movieId != null ? String(r.movieId) : undefined);
@@ -18,6 +19,10 @@ function ratingKey(r) {
   return `${ratingWorkType(r)}:${ratingId(r)}`;
 }
 
+function workTypeToChip(wt) {
+  return wt === 'movie' ? 'film' : wt;
+}
+
 function detailsPath(r) {
   const id = ratingId(r);
   const wt = ratingWorkType(r);
@@ -25,6 +30,13 @@ function detailsPath(r) {
   if (wt === 'anime') return `/anime/${id}`;
   if (wt === 'tv') return `/tv/${id}`;
   return `/movies/${id}`;
+}
+
+function formatRatedDate(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
 export default function MyRatings() {
@@ -54,82 +66,122 @@ export default function MyRatings() {
     : ratings.filter((r) => ratingWorkType(r) === filter);
 
   return (
-    <div className="bg-gray-950 min-h-screen text-gray-100">
-      <div className="max-w-screen-xl mx-auto px-4 py-10 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold">My Ratings</h1>
-          {!loading && !error && ratings.length > 0 && (
-            <TypeFilter value={filter} onChange={setFilter} />
+    <div className="max-w-[1100px] mx-auto px-5 md:px-8 py-10 md:py-14">
+      <header className="mb-8 space-y-4">
+        <div>
+          <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+            Your ratings
+          </h1>
+          {!loading && !error && (
+            <p className="text-[13px] text-prose-tertiary tracking-[0.03em] font-body mt-1">
+              {ratings.length === 0
+                ? 'A diary of stars and thoughts.'
+                : `${ratings.length} ${ratings.length === 1 ? 'rating' : 'ratings'} on the page.`}
+            </p>
           )}
         </div>
-
-        {loading && (
-          <div className="flex justify-center py-16">
-            <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-          </div>
+        {!loading && !error && ratings.length > 0 && (
+          <TypeFilter value={filter} onChange={setFilter} />
         )}
+      </header>
 
-        {error && <p className="text-red-400 text-center py-8">{error}</p>}
+      {loading && (
+        <div className="flex justify-center py-32">
+          <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
+        </div>
+      )}
 
-        {!loading && !error && ratings.length === 0 && (
-          <p className="text-gray-500 text-center py-16">You haven't rated anything yet.</p>
-        )}
+      {error && <p className="text-state-danger font-body text-center py-16">{error}</p>}
 
-        {!loading && !error && ratings.length > 0 && visible.length === 0 && (
-          <p className="text-gray-500 text-center py-16">
-            You haven't rated any {filter === 'book' ? 'books' : filter === 'anime' ? 'anime' : filter === 'tv' ? 'TV shows' : 'movies'} yet.
-          </p>
-        )}
+      {!loading && !error && ratings.length === 0 && (
+        <div className="text-center py-24 space-y-4">
+          <p className="text-prose-secondary font-body italic">No ratings yet.</p>
+          <Link
+            to="/"
+            className="text-lavender hover:text-lavender-hover font-body transition-colors duration-200 text-[14px]"
+          >
+            Browse what's on →
+          </Link>
+        </div>
+      )}
 
-        {!loading && !error && visible.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {visible.map((r) => {
-              const wt = ratingWorkType(r);
-              const posterSrc = resolvePosterSrc(r.movieSnapshot?.posterPath);
-              return (
-                <div key={r._id} className={`bg-gray-900 rounded-lg overflow-hidden ${TYPE_BORDER[wt] ?? ''}`}>
-                  <Link to={detailsPath(r)} className="block relative">
+      {!loading && !error && ratings.length > 0 && visible.length === 0 && (
+        <p className="text-prose-tertiary font-body italic text-center py-16">
+          You haven't rated any {filter === 'book' ? 'books' : filter === 'anime' ? 'anime' : filter === 'tv' ? 'TV shows' : 'movies'} yet.
+        </p>
+      )}
+
+      {!loading && !error && visible.length > 0 && (
+        <ul className="space-y-3">
+          {visible.map((r) => {
+            const wt = ratingWorkType(r);
+            const posterSrc = resolvePosterSrc(r.movieSnapshot?.posterPath);
+            const title = r.movieSnapshot?.title ?? 'Unknown';
+            const releaseYear = r.movieSnapshot?.releaseDate?.slice(0, 4) ?? null;
+            const ratedDate = formatRatedDate(r.createdAt);
+            return (
+              <li
+                key={r._id}
+                className="bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-4 md:p-5 transition-colors duration-300 ease-gentle hover:border-border-muted"
+              >
+                <div className="flex gap-4 md:gap-5">
+                  <Link to={detailsPath(r)} className="shrink-0 group">
                     {posterSrc ? (
                       <img
                         src={posterSrc}
-                        alt={r.movieSnapshot.title}
-                        className="w-full aspect-[2/3] object-cover hover:opacity-90 transition-opacity"
+                        alt={title}
+                        className="w-16 md:w-20 aspect-[2/3] object-cover rounded-md border-[0.5px] border-border-subtle group-hover:border-border-muted transition-colors duration-200"
                         loading="lazy"
                       />
                     ) : (
-                      <div className="w-full aspect-[2/3] bg-gray-800 flex items-center justify-center text-gray-600 text-sm">
+                      <div className="w-16 md:w-20 aspect-[2/3] bg-bg-elevated rounded-md flex items-center justify-center text-prose-muted text-[10px] font-body">
                         No poster
                       </div>
                     )}
-                    {TYPE_PILL[wt] && (
-                      <span className={`absolute top-2 right-2 z-10 ${TYPE_PILL[wt]}`}>
-                        {TYPE_LABEL[wt]}
-                      </span>
-                    )}
                   </Link>
-                  <div className="p-3 space-y-2">
-                    <p className="text-white text-sm font-medium leading-tight line-clamp-2">
-                      {r.movieSnapshot?.title ?? 'Unknown'}
-                    </p>
-                    <StarRating value={r.value} readOnly size="sm" />
+                  <div className="flex-1 min-w-0 flex flex-col gap-2">
+                    <ChipType type={workTypeToChip(wt)} />
+                    <Link
+                      to={detailsPath(r)}
+                      className="font-display text-[18px] md:text-[20px] leading-[1.25] text-prose-primary line-clamp-2 hover:text-lavender transition-colors duration-200"
+                    >
+                      {title}
+                    </Link>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <StarRating value={r.value} readOnly size="sm" />
+                      <span className="text-[12px] text-prose-tertiary font-body">
+                        {[releaseYear, ratedDate && `Rated ${ratedDate}`].filter(Boolean).join(' · ')}
+                      </span>
+                    </div>
                     {r.note && (
-                      <p className="text-xs italic text-gray-400 border-l-2 border-gray-700 pl-2 break-words whitespace-pre-wrap">
+                      <p className="font-display italic text-[14px] md:text-[15px] leading-[1.5] text-prose-secondary pl-4 border-l-[0.5px] border-border-muted whitespace-pre-wrap break-words mt-1">
                         {r.note}
                       </p>
                     )}
-                    <button
-                      onClick={() => handleUnrate(r)}
-                      className="text-xs text-red-400 hover:text-red-300 transition-colors"
-                    >
-                      Remove rating
-                    </button>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button
+                        as={Link}
+                        to={detailsPath(r)}
+                        variant="secondary"
+                        size="sm"
+                      >
+                        Edit rating
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleUnrate(r)}
+                      >
+                        Remove rating
+                      </Button>
+                    </div>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
