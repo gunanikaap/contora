@@ -28,8 +28,15 @@ export default function App() {
   return (
     <AuthProvider>
       <div className="min-h-screen">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-lavender focus:text-bg-deep focus:px-5 focus:py-3 focus:rounded-lg focus:font-body focus:font-medium focus:text-[14px] focus:tracking-[0.01em] focus:outline-none"
+        >
+          Skip to main content
+        </a>
         <Navbar />
-        <Routes>
+        <main id="main-content">
+          <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/movies" element={<MoviesHome />} />
           <Route path="/login" element={<Login />} />
@@ -76,7 +83,8 @@ export default function App() {
             path="/settings"
             element={<ProtectedRoute><Settings /></ProtectedRoute>}
           />
-        </Routes>
+          </Routes>
+        </main>
       </div>
     </AuthProvider>
   );

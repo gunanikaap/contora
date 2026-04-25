@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+import Spinner from '../components/ui/Spinner.jsx';
 
 export default function AuthCallback() {
   const { storeToken, refreshUser } = useAuth();
@@ -21,7 +22,7 @@ export default function AuthCallback() {
 
   return (
     <div className="min-h-screen flex items-center justify-center">
-      <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
+      <Spinner label="Signing you in" />
     </div>
   );
 }

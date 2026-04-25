@@ -45,13 +45,13 @@ export default function RatingNoteField({ currentNote = '', onSave, disabled = f
         error={error}
       />
       {/* Fixed-height row prevents layout shift as the Saved flash fades. */}
-      <div className="h-4 text-right">
+      <div className="h-4 text-right" role="status" aria-live="polite">
         <span
           className={`text-[11px] text-state-success font-body transition-opacity duration-200 ${
             savedFlash ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          Saved
+          {savedFlash ? 'Saved' : ''}
         </span>
       </div>
     </div>

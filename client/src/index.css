@@ -55,3 +55,15 @@ body {
   background: rgba(169, 140, 230, 0.25);
   color: var(--color-text-primary);
 }
+
+/* Respect prefers-reduced-motion for users with vestibular sensitivity.
+   Tailwind's transition/animation utilities — card hover lifts, spinners,
+   color fades — all collapse to near-zero durations. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

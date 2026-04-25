@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import ChipType from './ui/ChipType.jsx';
 import StarRating from './ui/StarRating.jsx';
 import Button from './ui/Button.jsx';
+import Spinner from './ui/Spinner.jsx';
 
 const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
@@ -30,7 +31,7 @@ function CategoryCard({ item, workType }) {
   return (
     <Link
       to={to}
-      className="group block bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted"
+      className="group block bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted focus:outline-none focus-visible:-translate-y-[3px] focus-visible:border-lavender"
     >
       {posterSrc ? (
         <img
@@ -94,12 +95,12 @@ export default function CategoryHomeLayout({
 
       {anyLoading && (
         <div className="flex justify-center py-24">
-          <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
+          <Spinner />
         </div>
       )}
 
       {!anyLoading && allError && (
-        <div className="text-center py-24 space-y-4">
+        <div className="text-center py-24 space-y-4" role="status" aria-live="polite">
           <p className="text-state-danger font-body italic">
             This collection is quiet right now. Try again in a moment.
           </p>

@@ -14,9 +14,13 @@ export default function ConfirmDialog({
   const dialogRef = useRef(null);
   const onCancelRef = useRef(onCancel);
   onCancelRef.current = onCancel;
+  const triggerRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
+
+    // Capture focus position before the dialog steals it; restore on close.
+    triggerRef.current = document.activeElement;
 
     // Focus the confirm button (rendered last in the dialog).
     const buttons = dialogRef.current?.querySelectorAll('button:not([disabled])') ?? [];
@@ -45,7 +49,12 @@ export default function ConfirmDialog({
     }
 
     document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      if (triggerRef.current && typeof triggerRef.current.focus === 'function') {
+        triggerRef.current.focus();
+      }
+    };
   }, [open]);
 
   if (!open) return null;

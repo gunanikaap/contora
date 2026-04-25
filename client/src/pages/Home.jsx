@@ -80,7 +80,7 @@ function TrendingCard({ item }) {
   return (
     <Link
       to={to}
-      className="group block bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted"
+      className="group block bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted focus:outline-none focus-visible:-translate-y-[3px] focus-visible:border-lavender"
     >
       {posterSrc ? (
         <img
@@ -127,7 +127,7 @@ function MonthlyTrackerCard({ month }) {
           const numeralColor = count === 0 ? 'text-prose-muted' : 'text-prose-primary';
           return (
             <div key={cell.key} className="bg-bg-surface px-3 py-5 text-center">
-              <div className="text-lg mb-1.5 opacity-60">{cell.icon}</div>
+              <div className="text-lg mb-1.5 opacity-60" aria-hidden="true">{cell.icon}</div>
               <div
                 className={`font-display font-light text-[34px] leading-none mb-1.5 ${numeralColor}`}
               >

@@ -17,6 +17,8 @@ export default function QuoteModal({ open, initialQuote, onSave, onClose, onDele
   const textareaId = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const dialogRef = useRef(null);
+  const triggerRef = useRef(null);
 
   // Reset form on open — fresh for add, pre-filled for edit.
   useEffect(() => {
@@ -29,11 +31,44 @@ export default function QuoteModal({ open, initialQuote, onSave, onClose, onDele
     return () => clearTimeout(t);
   }, [open, initialQuote, textareaId]);
 
-  // Escape closes, but not while a save is in flight (would strand the request).
+  // Capture the element focused before the modal opened and restore focus to
+  // it when the modal closes — so keyboard users land back on the trigger.
+  useEffect(() => {
+    if (!open) return;
+    triggerRef.current = document.activeElement;
+    return () => {
+      if (triggerRef.current && typeof triggerRef.current.focus === 'function') {
+        triggerRef.current.focus();
+      }
+    };
+  }, [open]);
+
+  // Escape closes (unless saving); Tab cycles within the dialog so focus can't
+  // escape to the background while the modal is open.
   useEffect(() => {
     if (!open) return;
     function handleKey(e) {
-      if (e.key === 'Escape' && !saving) onCloseRef.current();
+      if (e.key === 'Escape' && !saving) {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll(
+            'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     }
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
@@ -67,6 +102,7 @@ export default function QuoteModal({ open, initialQuote, onSave, onClose, onDele
       onClick={saving ? undefined : onClose}
     >
       <div
+        ref={dialogRef}
         className="bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-8 max-w-[480px] w-full space-y-5"
         onClick={(e) => e.stopPropagation()}
         role="dialog"

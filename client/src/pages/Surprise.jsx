@@ -5,6 +5,7 @@ import { weatherToMood } from '../utils/weatherMood.js';
 import Button from '../components/ui/Button.jsx';
 import Card from '../components/ui/Card.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
+import Spinner from '../components/ui/Spinner.jsx';
 import StarRating from '../components/ui/StarRating.jsx';
 
 const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
@@ -253,7 +254,7 @@ export default function Surprise() {
           className="w-full bg-bg-surface border-[0.5px] border-border-subtle rounded-xl px-6 py-5 flex items-center justify-center gap-3 transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {weatherLoading ? (
-            <div className="w-5 h-5 border-2 border-lavender border-t-transparent rounded-full animate-spin" />
+            <Spinner size="sm" />
           ) : (
             <span className="text-2xl leading-none" aria-hidden="true">🌦️</span>
           )}

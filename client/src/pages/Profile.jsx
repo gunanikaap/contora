@@ -203,7 +203,7 @@ export default function Profile() {
         </div>
 
         {deleteError && (
-          <p className="text-state-danger text-[13px] font-body italic">
+          <p className="text-state-danger text-[13px] font-body italic" role="alert">
             {deleteError}
           </p>
         )}
@@ -215,7 +215,7 @@ export default function Profile() {
         )}
 
         {!loading && error && (
-          <div className="space-y-3">
+          <div className="space-y-3" role="status" aria-live="polite">
             <p className="text-prose-secondary font-body italic text-[14px]">
               Couldn&rsquo;t load your quotes. Try again in a moment.
             </p>
@@ -267,7 +267,7 @@ export default function Profile() {
                       Saved {formatRelativeDate(quote.createdAt)}
                     </p>
                   )}
-                  <div className="absolute top-0 right-0 flex gap-3 text-[11px] font-body opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 ease-gentle">
+                  <div className="absolute top-0 right-0 flex gap-3 text-[11px] font-body opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity duration-200 ease-gentle">
                     <button
                       type="button"
                       onClick={() => openEditModal(quote)}

@@ -7,6 +7,7 @@ import { useWorkStatus } from '../hooks/useWorkStatus.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
 import Chip from '../components/ui/Chip.jsx';
+import Spinner from '../components/ui/Spinner.jsx';
 import RatingNoteField from '../components/RatingNoteField.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
@@ -119,14 +120,14 @@ export default function MovieDetails() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-32">
-        <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
+        <Spinner />
       </div>
     );
   }
 
   if (errorStatus === 404 || (!errorStatus && !movie)) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
+      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center" role="status" aria-live="polite">
         <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
           Couldn&rsquo;t find this film.
         </h1>
@@ -142,7 +143,7 @@ export default function MovieDetails() {
 
   if (errorStatus) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
+      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center" role="status" aria-live="polite">
         <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
           Couldn&rsquo;t load this right now.
         </h1>

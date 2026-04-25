@@ -4,6 +4,7 @@ import { worksApi } from '../api/works.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
+import Spinner from '../components/ui/Spinner.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
@@ -122,12 +123,12 @@ export default function Watched() {
 
       {loading && (
         <div className="flex justify-center py-32">
-          <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
+          <Spinner />
         </div>
       )}
 
       {!loading && error && (
-        <div className="text-center py-16 space-y-4">
+        <div className="text-center py-16 space-y-4" role="status" aria-live="polite">
           <p className="text-prose-secondary font-body italic max-w-[480px] mx-auto">
             Couldn&rsquo;t load your watched list. Try again in a moment.
           </p>
@@ -169,7 +170,7 @@ export default function Watched() {
             return (
               <li
                 key={entry._id}
-                className="bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-4 md:p-5 transition-colors duration-300 ease-gentle hover:border-border-muted"
+                className="bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-4 md:p-5 transition-colors duration-300 ease-gentle hover:border-border-muted focus-within:border-border-muted"
               >
                 <div className="flex gap-4 md:gap-5">
                   <Link to={detailsPath(entry)} className="shrink-0 group">

@@ -31,7 +31,7 @@ export default function Button({
   ...rest
 }) {
   const base =
-    'inline-flex items-center justify-center font-body font-medium tracking-[0.01em] rounded-lg transition-colors duration-200 ease-gentle disabled:opacity-50 disabled:cursor-not-allowed';
+    'inline-flex items-center justify-center font-body font-medium tracking-[0.01em] rounded-lg transition-colors duration-200 ease-gentle disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavender';
   const variantClass = VARIANTS[variant] ?? VARIANTS.primary;
   const sizeClass = SIZES[size] ?? SIZES.md;
 

@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+import Spinner from './ui/Spinner.jsx';
 
 export default function ProtectedRoute({ children, role }) {
   const { user, loading } = useAuth();
@@ -7,7 +8,7 @@ export default function ProtectedRoute({ children, role }) {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
+        <Spinner />
       </div>
     );
   }

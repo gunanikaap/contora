@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { personApi } from '../api/person.js';
 import Avatar from '../components/ui/Avatar.jsx';
 import Button from '../components/ui/Button.jsx';
+import Spinner from '../components/ui/Spinner.jsx';
 
 const SECTION_LABELS = { movie: 'Films', tv: 'TV', anime: 'Anime', book: 'Books' };
 
@@ -27,7 +28,7 @@ function WorkCard({ kind, work }) {
   return (
     <Link
       to={to}
-      className="group block bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted"
+      className="group block bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted focus:outline-none focus-visible:-translate-y-[3px] focus-visible:border-lavender"
     >
       {work.posterUrl ? (
         <img
@@ -76,14 +77,14 @@ export default function Person() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-32">
-        <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
+        <Spinner />
       </div>
     );
   }
 
   if (errorStatus === 404) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
+      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center" role="status" aria-live="polite">
         <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
           Couldn&rsquo;t find this person.
         </h1>
@@ -99,7 +100,7 @@ export default function Person() {
 
   if (errorStatus) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center">
+      <div className="flex flex-col items-center justify-center gap-4 py-32 px-4 text-center" role="status" aria-live="polite">
         <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
           Couldn&rsquo;t load this right now.
         </h1>

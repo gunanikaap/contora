@@ -132,7 +132,7 @@ export default function QuotesSection({ workType, workId }) {
                   {formatAttribution(quote.speaker, quote.context)}
                 </p>
               )}
-              <div className="absolute top-0 right-0 flex gap-3 text-[11px] font-body opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 ease-gentle">
+              <div className="absolute top-0 right-0 flex gap-3 text-[11px] font-body opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity duration-200 ease-gentle">
                 <button
                   type="button"
                   onClick={() => openEditModal(quote)}

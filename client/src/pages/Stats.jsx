@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { statsApi } from '../api/stats.js';
 import Button from '../components/ui/Button.jsx';
+import Spinner from '../components/ui/Spinner.jsx';
 
 const TRACKER_CELLS = [
   { key: 'movie', icon: '🎬', label: 'Films' },
@@ -37,7 +38,7 @@ function MonthCard({ month, isCurrent }) {
           const numeralColor = count === 0 ? 'text-prose-muted' : 'text-prose-primary';
           return (
             <div key={cell.key} className="bg-bg-surface px-3 py-4 text-center">
-              <div className="text-base mb-1.5 opacity-60">{cell.icon}</div>
+              <div className="text-base mb-1.5 opacity-60" aria-hidden="true">{cell.icon}</div>
               <div
                 className={`font-display font-light text-[28px] leading-none mb-1.5 ${numeralColor}`}
               >
@@ -88,12 +89,12 @@ export default function Stats() {
 
       {loading && (
         <div className="flex justify-center py-32">
-          <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
+          <Spinner />
         </div>
       )}
 
       {!loading && error && (
-        <div className="text-center py-16 space-y-4">
+        <div className="text-center py-16 space-y-4" role="status" aria-live="polite">
           <p className="text-prose-secondary font-body italic max-w-[480px] mx-auto">
             Couldn&rsquo;t load your tracker. Try again in a moment.
           </p>

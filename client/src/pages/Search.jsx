@@ -8,6 +8,7 @@ import Input from '../components/ui/Input.jsx';
 import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import StarRating from '../components/ui/StarRating.jsx';
+import Spinner from '../components/ui/Spinner.jsx';
 
 const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 const DEBOUNCE_MS = 400;
@@ -72,7 +73,7 @@ function SearchCard({ item }) {
   return (
     <Link
       to={to}
-      className="group block bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted"
+      className="group block bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted focus:outline-none focus-visible:-translate-y-[3px] focus-visible:border-lavender"
     >
       {posterSrc ? (
         <img
@@ -229,12 +230,12 @@ export default function Search() {
 
       {loading && (
         <div className="flex justify-center py-20">
-          <div className="w-10 h-10 border-4 border-lavender border-t-transparent rounded-full animate-spin" />
+          <Spinner />
         </div>
       )}
 
       {!loading && error && (
-        <div className="text-center py-20 space-y-4">
+        <div className="text-center py-20 space-y-4" role="status" aria-live="polite">
           <p className="text-state-danger font-body italic">
             Something broke while searching. Try again in a moment.
           </p>
