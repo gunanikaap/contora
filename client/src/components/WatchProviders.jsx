@@ -1,4 +1,8 @@
-const IMG_BASE = 'https://image.tmdb.org/t/p/w92';
+// TMDB serves provider logos at /t/p/{size}/{logo_path}. We use 'original'
+// here (transparent PNG) so the logos look crisp at the larger Stream tier
+// (56px) where w92 looks soft. The image element is constrained by Tailwind
+// classes so the bandwidth cost stays modest.
+const IMG_BASE = 'https://image.tmdb.org/t/p/original';
 
 const REGIONS = [
   { code: 'AU', name: 'Australia', flag: '🇦🇺' },
@@ -13,38 +17,81 @@ const REGIONS = [
   { code: 'US', name: 'United States', flag: '🇺🇸' },
 ];
 
-const PROVIDER_SEARCH_MAP = {
-  8:    (t) => `https://www.netflix.com/search?q=${t}`,
-  9:    (t) => `https://www.primevideo.com/search/?phrase=${t}`,
-  119:  (t) => `https://www.primevideo.com/search/?phrase=${t}`,
-  337:  (t) => `https://www.disneyplus.com/search?q=${t}`,
-  2:    (t) => `https://tv.apple.com/search?term=${t}`,
-  350:  (t) => `https://tv.apple.com/search?term=${t}`,
-  15:   (t) => `https://www.hulu.com/search?q=${t}`,
-  1899: (t) => `https://play.max.com/search?q=${t}`,
-  384:  (t) => `https://play.max.com/search?q=${t}`,
-  531:  (t) => `https://www.paramountplus.com/shows/search/?q=${t}`,
-  386:  (t) => `https://www.peacocktv.com/search?q=${t}`,
-  192:  (t) => `https://www.youtube.com/results?search_query=${t}`,
-  3:    (t) => `https://play.google.com/store/search?c=movies&q=${t}`,
-  309:  (t) => `https://www.sunnxt.com/search/${t}`,
-  232:  (t) => `https://www.zee5.com/search?q=${t}`,
-  220:  (t) => `https://www.jiocinema.com/search/${t}`,
-  2336: (t) => `https://www.jiocinema.com/search/${t}`,
-  237:  (t) => `https://www.sonyliv.com/search?searchTerm=${t}`,
-  2100: (t) => `https://www.lionsgateplay.com/search?query=${t}`,
-  73:   (t) => `https://tubitv.com/search/${t}`,
-  283:  (t) => `https://www.crunchyroll.com/search?q=${t}`,
-  38:   (t) => `https://www.bbc.co.uk/iplayer/search?q=${t}`,
+// Visual size hierarchy. Stream is the primary tier — these are the providers
+// the user already pays for. Rent and Buy step down. Free is treated as the
+// same tertiary tier as Buy. All sizes meet 44×44 minimum touch target except
+// the Stream tier which exceeds it.
+const TIER_SIZE_CLASS = {
+  flatrate: 'w-14 h-14',
+  rent:     'w-12 h-12',
+  buy:      'w-11 h-11',
+  free:     'w-11 h-11',
 };
 
-function getProviderSearchUrl(providerId, movieTitle, fallbackLink) {
-  const builder = PROVIDER_SEARCH_MAP[providerId];
-  if (builder) return builder(encodeURIComponent(movieTitle));
-  return fallbackLink ?? null;
+function ProviderTile({ provider, sizeClass, justWatchLink }) {
+  // Every provider links to TMDB's JustWatch redirect URL for the region.
+  // We deliberately don't deep-link directly to streaming services — the
+  // hardcoded search-URL map that used to live here was a maintenance trap
+  // (provider sites change their query params, services rebrand, etc.).
+  const href = justWatchLink ?? null;
+  const className = `group inline-flex items-center justify-center ${sizeClass} bg-bg-elevated border-[0.5px] border-border-subtle rounded-lg overflow-hidden transition-[transform,border-color] duration-200 ease-gentle hover:-translate-y-[2px] hover:border-lavender focus:outline-none focus-visible:-translate-y-[2px] focus-visible:border-lavender`;
+  const img = (
+    <img
+      src={`${IMG_BASE}${provider.logo_path}`}
+      alt=""
+      aria-hidden="true"
+      className="w-full h-full object-contain p-1"
+      loading="lazy"
+    />
+  );
+
+  if (href) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={provider.provider_name}
+        aria-label={provider.provider_name}
+        className={className}
+      >
+        {img}
+      </a>
+    );
+  }
+  return (
+    <span
+      title={provider.provider_name}
+      aria-label={provider.provider_name}
+      className={className}
+    >
+      {img}
+    </span>
+  );
 }
 
-export default function WatchProviders({ providers, movieTitle, region, onRegionChange }) {
+function CategoryRow({ label, items, sizeClass, justWatchLink }) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <p className="text-[11px] text-prose-tertiary uppercase tracking-[0.15em] font-body font-medium mb-3">
+        {label}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {items.map((provider) => (
+          <ProviderTile
+            key={provider.provider_id}
+            provider={provider}
+            sizeClass={sizeClass}
+            justWatchLink={justWatchLink}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function WatchProviders({ providers, region, onRegionChange }) {
   function handleRegionChange(e) {
     onRegionChange(e.target.value);
   }
@@ -52,6 +99,7 @@ export default function WatchProviders({ providers, movieTitle, region, onRegion
   const regionName = REGIONS.find((r) => r.code === region)?.name ?? region;
   const regionData = providers?.[region];
 
+  // Free + ad-supported providers collapse into one tile row, deduped by id.
   const freeProviders = regionData
     ? [
         ...(regionData.free ?? []),
@@ -61,81 +109,75 @@ export default function WatchProviders({ providers, movieTitle, region, onRegion
       )
     : [];
 
-  const groups = [
-    { key: 'flatrate', label: 'Stream', items: regionData?.flatrate ?? [] },
-    { key: 'rent', label: 'Rent', items: regionData?.rent ?? [] },
-    { key: 'buy', label: 'Buy', items: regionData?.buy ?? [] },
-    { key: 'free', label: 'Free', items: freeProviders },
-  ].filter((g) => g.items.length > 0);
-
-  const justWatchLink = regionData?.link;
-
+  const justWatchLink = regionData?.link ?? null;
   const noData = !providers || Object.keys(providers).length === 0;
+  const flatrate = regionData?.flatrate ?? [];
+  const rent = regionData?.rent ?? [];
+  const buy = regionData?.buy ?? [];
+  const totalForRegion = flatrate.length + rent.length + buy.length + freeProviders.length;
 
   return (
-    <div className="mt-8 bg-gray-900 border border-gray-800 rounded-lg p-5 max-w-xl space-y-4">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <h2 className="text-base font-semibold text-gray-100">Where to Watch</h2>
-        <select
-          value={region}
-          onChange={handleRegionChange}
-          className="bg-gray-800 border border-gray-700 text-gray-300 text-sm rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-        >
-          {REGIONS.map((r) => (
-            <option key={r.code} value={r.code}>
-              {r.flag} {r.name}
-            </option>
-          ))}
-        </select>
-      </div>
+    <div className="space-y-6 max-w-3xl">
+      <header className="flex flex-col md:flex-row md:items-baseline md:justify-between gap-3">
+        <h3 className="font-display italic text-[22px] leading-[1.3] text-prose-primary">
+          Where to watch
+        </h3>
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor="watch-providers-region"
+            className="text-[11px] text-prose-tertiary uppercase tracking-[0.15em] font-body font-medium"
+          >
+            Region
+          </label>
+          <select
+            id="watch-providers-region"
+            value={region}
+            onChange={handleRegionChange}
+            className="bg-bg-surface border-[0.5px] border-border-subtle text-prose-primary text-[13px] font-body rounded-md px-3 py-1.5 focus:outline-none focus:border-lavender hover:border-border-muted transition-colors duration-200"
+          >
+            {REGIONS.map((r) => (
+              <option key={r.code} value={r.code}>
+                {r.flag} {r.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </header>
 
       {noData ? (
-        <p className="text-gray-500 text-sm">Streaming info unavailable.</p>
-      ) : groups.length === 0 ? (
-        <p className="text-gray-500 text-sm">
-          Not available on streaming services in {regionName}.
+        <p className="text-prose-secondary font-body italic">
+          Streaming information isn&rsquo;t available for this title.
+        </p>
+      ) : totalForRegion === 0 ? (
+        <p className="text-prose-secondary font-body italic">
+          Not currently available to stream, rent, or buy in {regionName}.
         </p>
       ) : (
-        <div className="space-y-3">
-          {groups.map((group) => (
-            <div key={group.key}>
-              <p className="text-xs text-gray-500 mb-1.5">{group.label}</p>
-              <div className="flex flex-wrap gap-2">
-                {group.items.map((provider) => {
-                  const href = getProviderSearchUrl(
-                    provider.provider_id,
-                    movieTitle ?? '',
-                    justWatchLink
-                  );
-                  return href ? (
-                    <a
-                      key={provider.provider_id}
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={provider.provider_name}
-                    >
-                      <img
-                        src={`${IMG_BASE}${provider.logo_path}`}
-                        alt={provider.provider_name}
-                        className="w-9 h-9 rounded-md object-cover hover:opacity-80 transition-opacity"
-                        loading="lazy"
-                      />
-                    </a>
-                  ) : (
-                    <img
-                      key={provider.provider_id}
-                      src={`${IMG_BASE}${provider.logo_path}`}
-                      alt={provider.provider_name}
-                      title={provider.provider_name}
-                      className="w-9 h-9 rounded-md object-cover"
-                      loading="lazy"
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+        <div className="space-y-6">
+          <CategoryRow
+            label="Stream"
+            items={flatrate}
+            sizeClass={TIER_SIZE_CLASS.flatrate}
+            justWatchLink={justWatchLink}
+          />
+          <CategoryRow
+            label="Rent"
+            items={rent}
+            sizeClass={TIER_SIZE_CLASS.rent}
+            justWatchLink={justWatchLink}
+          />
+          <CategoryRow
+            label="Buy"
+            items={buy}
+            sizeClass={TIER_SIZE_CLASS.buy}
+            justWatchLink={justWatchLink}
+          />
+          <CategoryRow
+            label="Free"
+            items={freeProviders}
+            sizeClass={TIER_SIZE_CLASS.free}
+            justWatchLink={justWatchLink}
+          />
         </div>
       )}
     </div>
