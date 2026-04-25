@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!--
+    Human-readable source for the PWA icon set. Cropped from the wordmark
+    detail at the end of "CineVerse." — the cyan period is the focus.
+    Procedural PNG generation lives in client/scripts/generate-icons.mjs;
+    keep the geometry below in sync with LAYOUT_ANY in that script.
+  -->
+  <rect width="512" height="512" fill="#0A0B14"/>
+  <circle cx="317.44" cy="337.92" r="81.92" fill="#6BE6D9"/>
+</svg>
