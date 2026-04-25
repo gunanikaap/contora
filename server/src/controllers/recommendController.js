@@ -1,52 +1,24 @@
 import { validationResult } from 'express-validator';
 import { moodMap } from '../config/moodMap.js';
 import { percentileRankWithinProvider } from '../utils/normalize.js';
-import ratingRepository from '../repositories/ratingRepository.js';
 import savedForLaterRepository from '../repositories/savedForLaterRepository.js';
 import consumedRepository from '../repositories/consumedRepository.js';
+import ratingRepository from '../repositories/ratingRepository.js';
 import tmdbService from '../services/tmdbService.js';
 import animeService from '../services/animeService.js';
 import booksService from '../services/booksService.js';
+import userTasteService from '../services/userTasteService.js';
 
 const TARGET_RESULTS = 20;
 const PER_PROVIDER_FETCH = 20;
 const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
 // ───────────────────────────────────────────────────────────────
-// Movie-side personalization (Phase 1 behavior preserved).
-// Asymmetry is intentional: the Phase 5 brief locks personalization to
-// movies only — our TV / anime / book rating corpus is too sparse for
-// favorite-genre affinity or engagement exclusion to produce a useful
-// signal. Revisit once cross-type ratings accumulate.
+// Engagement-exclusion helper (movie-only — Phase 5 brief locked
+// engagement filtering to films; TV/anime/book engagement corpora
+// remain too sparse to filter against without thinning the candidate
+// pool below useful size).
 // ───────────────────────────────────────────────────────────────
-
-const movieGenreCache = new Map();
-
-async function fetchMovieGenresForTmdbId(tmdbId) {
-  if (movieGenreCache.has(tmdbId)) return movieGenreCache.get(tmdbId);
-  const data = await tmdbService.getMovieGenres(tmdbId);
-  const ids = (data.genres ?? []).map((g) => g.id);
-  movieGenreCache.set(tmdbId, ids);
-  return ids;
-}
-
-async function getUserFavoriteMovieGenres(userId) {
-  const allRatings = await ratingRepository.findByUser(userId);
-  const highRated = allRatings.filter((r) => r.value >= 4 && r.workType === 'movie');
-  if (highRated.length === 0) return [];
-  const tallies = new Map();
-  await Promise.all(
-    highRated.map(async (r) => {
-      const tmdbId = Number(r.workId);
-      const genreIds = await fetchMovieGenresForTmdbId(tmdbId);
-      for (const id of genreIds) tallies.set(id, (tallies.get(id) ?? 0) + 1);
-    })
-  );
-  return [...tallies.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
-    .map(([id]) => id);
-}
 
 async function getUserEngagedMovieIds(userId) {
   const [ratings, saved, consumed] = await Promise.all([
@@ -68,20 +40,27 @@ async function getUserEngagedMovieIds(userId) {
 // and preserves voteAverage as the rating key fed into the percentile helper.
 // A fetcher that's been skipped (mood has `null` for its type) returns [].
 // A fetcher that throws is handled by the Promise.allSettled branch above.
+//
+// Mood × user-prefs merge: each fetcher intersects mood genres with the
+// user's rating-history top genres (when available). Intersection non-empty
+// → that's the discover query. Intersection empty → fall back to mood
+// alone, so the user's explicit current intent never gets overridden by
+// long-run history. Below the sample-size threshold, prefs is null and
+// the intersection step is a no-op (mood-only behavior, same as before).
 // ───────────────────────────────────────────────────────────────
 
-async function fetchMovieCandidates(moodEntry, userId) {
-  const genreIds = moodEntry.movieGenreIds;
-  if (!genreIds || genreIds.length === 0) return [];
+async function fetchMovieCandidates(moodEntry, userId, prefs) {
+  const moodGenres = moodEntry.movieGenreIds;
+  if (!moodGenres || moodGenres.length === 0) return [];
 
-  const [favoriteGenres, engagedIds] = await Promise.all([
-    getUserFavoriteMovieGenres(userId),
+  const userGenres = prefs?.movie?.topGenres ?? [];
+  const intersection = moodGenres.filter((id) => userGenres.includes(id));
+  const targetGenreIds = intersection.length > 0 ? intersection : moodGenres;
+
+  const [data, engagedIds] = await Promise.all([
+    tmdbService.discoverByGenres({ genreIds: targetGenreIds, page: 1 }),
     getUserEngagedMovieIds(userId),
   ]);
-  const intersection = genreIds.filter((id) => favoriteGenres.includes(id));
-  const targetGenreIds = intersection.length > 0 ? intersection : genreIds;
-
-  const data = await tmdbService.discoverByGenres({ genreIds: targetGenreIds, page: 1 });
   const raw = data.results ?? [];
   return raw
     .filter((m) => !engagedIds.has(m.id))
@@ -96,12 +75,17 @@ async function fetchMovieCandidates(moodEntry, userId) {
     }));
 }
 
-async function fetchTvCandidates(moodEntry) {
-  const genreIds = moodEntry.tvGenreIds;
-  if (!genreIds || genreIds.length === 0) return [];
+async function fetchTvCandidates(moodEntry, _userId, prefs) {
+  const moodGenres = moodEntry.tvGenreIds;
+  if (!moodGenres || moodGenres.length === 0) return [];
+
+  const userGenres = prefs?.tv?.topGenres ?? [];
+  const intersection = moodGenres.filter((id) => userGenres.includes(id));
+  const targetGenres = intersection.length > 0 ? intersection : moodGenres;
+
   // TMDB TV discover takes a single genre id via the existing helper.
   // When the brief gives multi-ids in future, iterate.
-  const data = await tmdbService.getTvByGenre(genreIds[0], 1);
+  const data = await tmdbService.getTvByGenre(targetGenres[0], 1);
   const raw = data.results ?? [];
   return raw.slice(0, PER_PROVIDER_FETCH).map((t) => ({
     workId: String(t.id),
@@ -113,10 +97,15 @@ async function fetchTvCandidates(moodEntry) {
   }));
 }
 
-async function fetchAnimeCandidates(moodEntry) {
-  const genreIds = moodEntry.animeGenreIds;
-  if (!genreIds || genreIds.length === 0) return [];
-  const data = await animeService.getByGenre(genreIds[0], 1);
+async function fetchAnimeCandidates(moodEntry, _userId, prefs) {
+  const moodGenres = moodEntry.animeGenreIds;
+  if (!moodGenres || moodGenres.length === 0) return [];
+
+  const userGenres = prefs?.anime?.topGenres ?? [];
+  const intersection = moodGenres.filter((id) => userGenres.includes(id));
+  const targetGenres = intersection.length > 0 ? intersection : moodGenres;
+
+  const data = await animeService.getByGenre(targetGenres[0], 1);
   const raw = Array.isArray(data?.data) ? data.data : [];
   return raw.slice(0, PER_PROVIDER_FETCH).map((a) => ({
     workId: String(a.mal_id),
@@ -129,6 +118,9 @@ async function fetchAnimeCandidates(moodEntry) {
 }
 
 async function fetchBookCandidates(moodEntry) {
+  // Books unchanged: mood map gives a single subject string per mood, so
+  // there's no list to intersect against user's top categories. Prefs are
+  // still computed by userTasteService for symmetry but unused here.
   const subject = moodEntry.bookSubject;
   if (!subject) return [];
   const data = await booksService.getBySubject(subject);
@@ -155,10 +147,10 @@ async function fetchBookCandidates(moodEntry) {
 // ───────────────────────────────────────────────────────────────
 
 const fetcherByWorkType = {
-  movie: (moodEntry, userId) => fetchMovieCandidates(moodEntry, userId),
-  tv:    (moodEntry)         => fetchTvCandidates(moodEntry),
-  anime: (moodEntry)         => fetchAnimeCandidates(moodEntry),
-  book:  (moodEntry)         => fetchBookCandidates(moodEntry),
+  movie: (moodEntry, userId, prefs) => fetchMovieCandidates(moodEntry, userId, prefs),
+  tv:    (moodEntry, userId, prefs) => fetchTvCandidates(moodEntry, userId, prefs),
+  anime: (moodEntry, userId, prefs) => fetchAnimeCandidates(moodEntry, userId, prefs),
+  book:  (moodEntry)                => fetchBookCandidates(moodEntry),
 };
 
 export async function getMoodRecommendation(req, res, next) {
@@ -170,9 +162,11 @@ export async function getMoodRecommendation(req, res, next) {
     const userId = req.user._id;
     const moodEntry = moodMap[mood];
 
+    const prefs = await userTasteService.getGenrePreferences(userId);
+
     let candidates;
     try {
-      candidates = await fetcherByWorkType[workType](moodEntry, userId);
+      candidates = await fetcherByWorkType[workType](moodEntry, userId, prefs);
     } catch (err) {
       // Provider-side failure (429, 5xx, network). Return 200 with an
       // error marker so the frontend can render the empty state without
@@ -209,8 +203,10 @@ export async function getMoodRecommendation(req, res, next) {
       percentile_rank: item._percentileRank,
     }));
 
+    const prefsApplied = prefs?.[workType] != null;
     console.log(
-      `[recommend] mood="${mood}" workType="${workType}" returned ${top.length} items`
+      `[recommend] mood="${mood}" workType="${workType}" prefsApplied=${prefsApplied} `
+      + `returned ${top.length} items`
     );
 
     res.json({ items: top });
