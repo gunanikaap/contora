@@ -1,5 +1,6 @@
-import { createContext, useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useEffect, useRef, useState } from 'react';
 import { authApi } from '../api/auth.js';
+import { registerSessionHandlers } from '../api/client.js';
 
 const TOKEN_KEY = 'cineverse_token';
 
@@ -9,6 +10,35 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [loading, setLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [expiredFromPath, setExpiredFromPath] = useState(null);
+
+  // Mirrors sessionExpired for the axios request interceptor, which runs
+  // outside React's render cycle and needs a synchronous read.
+  const sessionExpiredRef = useRef(false);
+
+  const markSessionExpired = useCallback(() => {
+    if (sessionExpiredRef.current) return;
+    sessionExpiredRef.current = true;
+    setExpiredFromPath(window.location.pathname + window.location.search);
+    setSessionExpired(true);
+    localStorage.removeItem(TOKEN_KEY);
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  const clearSessionExpired = useCallback(() => {
+    sessionExpiredRef.current = false;
+    setSessionExpired(false);
+    setExpiredFromPath(null);
+  }, []);
+
+  useEffect(() => {
+    registerSessionHandlers({
+      markExpired: markSessionExpired,
+      isExpired: () => sessionExpiredRef.current,
+    });
+  }, [markSessionExpired]);
 
   const refreshUser = useCallback(async () => {
     const stored = localStorage.getItem(TOKEN_KEY);
@@ -36,6 +66,7 @@ export function AuthProvider({ children }) {
   function storeToken(newToken) {
     localStorage.setItem(TOKEN_KEY, newToken);
     setToken(newToken);
+    clearSessionExpired();
   }
 
   async function login(credentials) {
@@ -56,10 +87,24 @@ export function AuthProvider({ children }) {
     localStorage.removeItem(TOKEN_KEY);
     setToken(null);
     setUser(null);
+    clearSessionExpired();
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, refreshUser, storeToken }}>
+    <AuthContext.Provider value={{
+      user,
+      token,
+      loading,
+      sessionExpired,
+      expiredFromPath,
+      login,
+      register,
+      logout,
+      refreshUser,
+      storeToken,
+      markSessionExpired,
+      clearSessionExpired,
+    }}>
       {children}
     </AuthContext.Provider>
   );

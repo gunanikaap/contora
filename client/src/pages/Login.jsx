@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { authApi } from '../api/auth.js';
 import Card from '../components/ui/Card.jsx';
@@ -9,6 +9,14 @@ import Button from '../components/ui/Button.jsx';
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  // Only accept relative paths to avoid an open-redirect via the query param.
+  const rawReturnTo = searchParams.get('returnTo');
+  const returnTo =
+    rawReturnTo && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//')
+      ? rawReturnTo
+      : '/';
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
@@ -31,7 +39,7 @@ export default function Login() {
     setSubmitting(true);
     try {
       await login(form);
-      navigate('/');
+      navigate(returnTo, { replace: true });
     } catch (err) {
       setServerError(err.response?.data?.error ?? 'Couldn’t sign you in. Check your details and try again.');
     } finally {

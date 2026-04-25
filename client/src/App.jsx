@@ -6,6 +6,7 @@ import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Spinner from './components/ui/Spinner.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import SessionExpiredBanner from './components/SessionExpiredBanner.jsx';
 
 // Eager — primary flow pages. Loading them up front keeps Home, category
 // browse, and library navigation instant after initial paint.
@@ -82,6 +83,7 @@ function AppLayout() {
         )}
         {!isShareRoute && <Navbar />}
         <main id="main-content">
+          <SessionExpiredBanner />
           <ErrorBoundary>
             <Suspense fallback={<RouteFallback />}>
               <Routes>
