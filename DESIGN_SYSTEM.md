@@ -108,7 +108,7 @@ Semantic tones are muted-on-palette rather than garish. Error is soft pink, not 
 | Micro | 11px | 1.4 | 500 | Manrope |
 
 **Usage notes:**
-- **Display XL (72px)** is reserved but not currently applied anywhere in the shipped app. Home's hero anchors on Display L, which proved to be the effective ceiling — 72px felt disproportionate against the cosmic background at any viewport tested.
+- **Display XL (72px / 56px mobile)** is reserved for the most expansive display moments. Currently applied on the year-in-review hero — a single year number rendering at this scale — the one place in the app where a single-beat subject earns the full weight. Home's hero stays on Display L; 72px on a multi-word phrase felt disproportionate at any viewport tested during Phase 3.
 - **Display L (56px / 36px)** is Home's hero only. Category landing pages borrow the same scale (`md:text-display-l`) with a slightly taller mobile value (40px) because the one-word category titles ("Films", "Series") benefit from more weight.
 - **H1 (44px / 32px)** is the detail-page and person-page hero — deliberately one step below Display L because a detail page anchors on the work it's about, not on page identity.
 - **H2 (26px)** is the inline section-header scale used across Home ("Trending across CineVerse"), Stats, Watchlist, Watched, MyRatings, Search, and CategoryHomeLayout's per-section headings. The Phase 3 review found the originally-specced 34px oversized for this role in production; a `SectionHeader` component was built in Phase 2 but most surfaces ended up inlining `font-display text-[26px]` directly.

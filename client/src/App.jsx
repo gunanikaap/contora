@@ -23,6 +23,7 @@ import Surprise from './pages/Surprise.jsx';
 import Stats from './pages/Stats.jsx';
 import Person from './pages/Person.jsx';
 import Settings from './pages/Settings.jsx';
+import YearInReview from './pages/YearInReview.jsx';
 
 export default function App() {
   return (
@@ -82,6 +83,10 @@ export default function App() {
           <Route
             path="/settings"
             element={<ProtectedRoute><Settings /></ProtectedRoute>}
+          />
+          <Route
+            path="/year/:year"
+            element={<ProtectedRoute><YearInReview /></ProtectedRoute>}
           />
           </Routes>
         </main>

@@ -18,6 +18,7 @@ import recommendRoutes from './src/routes/recommendRoutes.js';
 import statsRoutes from './src/routes/statsRoutes.js';
 import personRoutes from './src/routes/personRoutes.js';
 import exportRoutes from './src/routes/exportRoutes.js';
+import yearInReviewRoutes from './src/routes/yearInReviewRoutes.js';
 import passport from './src/config/passport.js';
 import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
 
@@ -51,6 +52,7 @@ app.use('/api/recommend', recommendRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/person', personRoutes);
 app.use('/api/export', exportRoutes);
+app.use('/api/year-in-review', yearInReviewRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

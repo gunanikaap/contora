@@ -182,6 +182,12 @@ export default function Profile() {
               Your ratings →
             </Link>
             <Link
+              to={`/year/${new Date().getFullYear()}`}
+              className="text-lavender hover:text-lavender-hover transition-colors duration-200"
+            >
+              Year in review →
+            </Link>
+            <Link
               to="/settings"
               className="text-lavender hover:text-lavender-hover transition-colors duration-200"
             >
