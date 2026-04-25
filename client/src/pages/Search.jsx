@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { moviesApi } from '../api/movies.js';
 import { tvApi } from '../api/tv.js';
@@ -58,7 +58,10 @@ function interleave(lists) {
   return out;
 }
 
-function SearchCard({ item }) {
+// Memoised so typing doesn't re-render every card between debounce fires —
+// the `item` references stay stable while `results` is unchanged, so the
+// default shallow compare on props correctly skips.
+const SearchCard = memo(function SearchCard({ item }) {
   const workType = item.workType ?? 'movie';
   const title = item.title ?? item.name ?? item.title_english ?? '';
   const dateStr = item.release_date ?? item.first_air_date ?? item.aired?.from;
@@ -102,7 +105,7 @@ function SearchCard({ item }) {
       </div>
     </Link>
   );
-}
+});
 
 export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
