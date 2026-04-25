@@ -65,7 +65,12 @@ class AnimeService {
           return attempt(retriesLeft - 1);
         }
         const message = err.response?.data?.message ?? err.message;
-        throw new Error(`Jikan error ${status ?? 'unknown'}: ${message}`);
+        const wrapped = new Error(`Jikan error ${status ?? 'unknown'}: ${message}`);
+        // Surface 404 to the global error middleware so the frontend's State A
+        // ("Couldn't find this anime") fires on invalid mal_ids rather than
+        // the generic State B retry pattern. Mirrors tmdbService.
+        if (err.response?.status === 404) wrapped.status = 404;
+        throw wrapped;
       }
     };
 

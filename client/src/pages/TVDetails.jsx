@@ -302,7 +302,6 @@ export default function TVDetails() {
         whereToBlock={
           <WatchProviders
             providers={tv.watchProviders}
-            movieTitle={tv.name}
             region={region}
             onRegionChange={handleRegionChange}
           />

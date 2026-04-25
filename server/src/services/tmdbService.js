@@ -84,7 +84,13 @@ class TmdbService {
     } catch (err) {
       const status = err.response?.status ?? 'unknown';
       const message = err.response?.data?.status_message ?? err.message;
-      throw new Error(`TMDB error ${status}: ${message}`);
+      const wrapped = new Error(`TMDB error ${status}: ${message}`);
+      // Surface 404 to the global error middleware so detail-page controllers
+      // can return the correct status — letting the frontend's State A
+      // ("Couldn't find this film") fire on invalid TMDB ids rather than the
+      // generic State B retry pattern. Other statuses still default to 500.
+      if (err.response?.status === 404) wrapped.status = 404;
+      throw wrapped;
     }
   }
 

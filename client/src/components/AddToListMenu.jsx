@@ -31,6 +31,7 @@ export default function AddToListMenu({
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
   const wrapperRef = useRef(null);
+  const menuRef = useRef(null);
   const itemKey = `${workType}:${workId}`;
 
   useEffect(() => {
@@ -152,7 +153,35 @@ export default function AddToListMenu({
       </Button>
       {open && (
         <div
+          ref={menuRef}
           role="menu"
+          onKeyDown={(event) => {
+            // Skip arrow handling while in inline-create mode — the text input
+            // wants natural cursor behavior (not menu navigation).
+            if (createMode) return;
+            if (!menuRef.current) return;
+            const items = Array.from(
+              menuRef.current.querySelectorAll('[role="menuitem"]:not([disabled])')
+            );
+            if (items.length === 0) return;
+            const currentIdx = items.indexOf(document.activeElement);
+            let nextIdx = null;
+            if (event.key === 'ArrowDown') {
+              nextIdx = currentIdx === -1 ? 0 : (currentIdx + 1) % items.length;
+            } else if (event.key === 'ArrowUp') {
+              nextIdx = currentIdx === -1
+                ? items.length - 1
+                : (currentIdx - 1 + items.length) % items.length;
+            } else if (event.key === 'Home') {
+              nextIdx = 0;
+            } else if (event.key === 'End') {
+              nextIdx = items.length - 1;
+            }
+            if (nextIdx !== null) {
+              event.preventDefault();
+              items[nextIdx].focus();
+            }
+          }}
           className="absolute right-0 mt-2 w-72 bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden z-30 shadow-none"
         >
           <div className="px-4 py-3 border-b-[0.5px] border-border-subtle">

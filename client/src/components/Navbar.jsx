@@ -20,6 +20,7 @@ function navLinkClass({ isActive }) {
 function BrowseDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef(null);
+  const menuRef = useRef(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -39,6 +40,33 @@ function BrowseDropdown() {
     };
   }, [isOpen]);
 
+  // WAI-ARIA APG menu pattern — ArrowDown/Up cycle through items, Home/End
+  // jump to first/last. Tab and Escape preserved.
+  function handleMenuKeyDown(event) {
+    if (!menuRef.current) return;
+    const items = Array.from(
+      menuRef.current.querySelectorAll('[role="menuitem"]')
+    );
+    if (items.length === 0) return;
+    const currentIdx = items.indexOf(document.activeElement);
+    let nextIdx = null;
+    if (event.key === 'ArrowDown') {
+      nextIdx = currentIdx === -1 ? 0 : (currentIdx + 1) % items.length;
+    } else if (event.key === 'ArrowUp') {
+      nextIdx = currentIdx === -1
+        ? items.length - 1
+        : (currentIdx - 1 + items.length) % items.length;
+    } else if (event.key === 'Home') {
+      nextIdx = 0;
+    } else if (event.key === 'End') {
+      nextIdx = items.length - 1;
+    }
+    if (nextIdx !== null) {
+      event.preventDefault();
+      items[nextIdx].focus();
+    }
+  }
+
   return (
     <div ref={wrapperRef} className="relative">
       <button
@@ -55,7 +83,9 @@ function BrowseDropdown() {
       </button>
       {isOpen && (
         <div
+          ref={menuRef}
           role="menu"
+          onKeyDown={handleMenuKeyDown}
           className="absolute right-0 mt-3 w-44 bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden z-20"
         >
           {BROWSE_ITEMS.map((item) => (

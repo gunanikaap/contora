@@ -74,7 +74,12 @@ export default function CastAndCrew({ credits }) {
       )}
 
       {cast.length > 0 && (
-        <div className="flex gap-5 overflow-x-auto pb-2 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          role="region"
+          aria-label="Cast"
+          tabIndex={0}
+          className="flex gap-5 overflow-x-auto pb-2 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavender rounded-md"
+        >
           {cast.map((member) => (
             <Link
               key={`${member.provider}:${member.id}`}

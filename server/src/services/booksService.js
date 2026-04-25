@@ -36,7 +36,12 @@ class BooksService {
     } catch (err) {
       const status = err.response?.status;
       const message = err.response?.data?.error?.message ?? err.message;
-      throw new Error(`Google Books error ${status ?? 'unknown'}: ${message}`);
+      const wrapped = new Error(`Google Books error ${status ?? 'unknown'}: ${message}`);
+      // Surface 404 to the global error middleware so the frontend's State A
+      // ("Couldn't find this book") fires on invalid volume ids rather than
+      // the generic State B retry pattern. Mirrors tmdbService.
+      if (err.response?.status === 404) wrapped.status = 404;
+      throw wrapped;
     }
   }
 
