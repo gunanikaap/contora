@@ -243,6 +243,23 @@ export default function Home() {
         </section>
       )}
 
+      {/* Restrained text link to the streaming-aware watchlist filter.
+          Only renders when the user has declared subscriptions; otherwise
+          the link would lead to an empty-state. Intentionally a single
+          line — no carousel, no card grid; the personal-archive
+          positioning in DESIGN_SYSTEM.md §14 keeps Home from becoming a
+          recommendation surface. */}
+      {user && (user.streamingSubscriptions ?? []).length > 0 && (
+        <section className="mb-12">
+          <Link
+            to="/watchlist?streaming=on"
+            className="text-[14px] text-lavender hover:text-lavender-hover transition-colors duration-200 font-body"
+          >
+            Available on your services →
+          </Link>
+        </section>
+      )}
+
       {/* Trending */}
       <section className="pb-16">
         <header className="mb-8">

@@ -32,6 +32,14 @@ const userRepository = {
   linkGoogleAccount(userId, { googleId, avatar }) {
     return User.findByIdAndUpdate(userId, { googleId, avatar }, { new: true });
   },
+
+  updateSubscriptions(userId, subscriptions) {
+    return User.findByIdAndUpdate(
+      userId,
+      { streamingSubscriptions: subscriptions },
+      { new: true, runValidators: true }
+    );
+  },
 };
 
 export default userRepository;

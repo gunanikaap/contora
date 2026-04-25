@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { quotesApi } from '../api/quotes.js';
+import { streamingApi } from '../api/streaming.js';
+import { usersApi } from '../api/users.js';
 import Avatar from '../components/ui/Avatar.jsx';
 import Button from '../components/ui/Button.jsx';
 import Chip from '../components/ui/Chip.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
+import Spinner from '../components/ui/Spinner.jsx';
 import QuoteModal from '../components/QuoteModal.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 
@@ -63,8 +66,156 @@ function extractErrorMessage(err, fallback) {
   return err?.response?.data?.message ?? err?.response?.data?.error ?? fallback;
 }
 
+function getStoredRegion() {
+  return localStorage.getItem('cineverse_region') || 'US';
+}
+
+function SubscriptionsSection({ user, onUpdated }) {
+  const [providers, setProviders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [providersError, setProvidersError] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const flashTimerRef = useRef(null);
+  const region = getStoredRegion();
+
+  // Local mirror of user.streamingSubscriptions so toggles feel instant
+  // (optimistic). The auth-context user gets refreshed after each successful
+  // PATCH so other parts of the app (Home link, Watchlist filter) see the
+  // change without a page reload.
+  const [selected, setSelected] = useState(
+    (user.streamingSubscriptions ?? []).map((s) => s.providerId)
+  );
+
+  useEffect(() => {
+    setSelected((user.streamingSubscriptions ?? []).map((s) => s.providerId));
+  }, [user.streamingSubscriptions]);
+
+  useEffect(() => () => {
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setProvidersError(false);
+    streamingApi
+      .getProviders(region)
+      .then((res) => {
+        if (cancelled) return;
+        setProviders(res.data?.providers ?? []);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setProvidersError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [region]);
+
+  function flashSaved() {
+    setSavedFlash(true);
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = setTimeout(() => setSavedFlash(false), 1500);
+  }
+
+  async function toggleProvider(provider) {
+    const isSubscribed = selected.includes(provider.providerId);
+    const next = isSubscribed
+      ? selected.filter((id) => id !== provider.providerId)
+      : [...selected, provider.providerId];
+    const previous = selected;
+    setSelected(next);
+    setSaveError(false);
+    const subscriptions = providers
+      .filter((p) => next.includes(p.providerId))
+      .map((p) => ({ providerId: p.providerId, providerName: p.providerName }));
+    try {
+      await usersApi.updateSubscriptions(subscriptions);
+      flashSaved();
+      onUpdated();
+    } catch {
+      setSelected(previous);
+      setSaveError(true);
+    }
+  }
+
+  return (
+    <section className="space-y-5 max-w-2xl">
+      <div>
+        <h2 className="font-display italic text-[22px] leading-[1.3] text-prose-primary">
+          Your subscriptions
+        </h2>
+        <p className="text-[13px] text-prose-tertiary tracking-[0.03em] font-body mt-1">
+          Mark the services you have. The watchlist will surface what&rsquo;s
+          currently within reach.
+        </p>
+      </div>
+
+      {loading && (
+        <div className="flex justify-center py-6">
+          <Spinner label="Loading providers" />
+        </div>
+      )}
+
+      {!loading && providersError && (
+        <p className="text-[13px] text-state-danger font-body italic" role="status" aria-live="polite">
+          Couldn&rsquo;t load the provider list. Try again in a moment.
+        </p>
+      )}
+
+      {!loading && !providersError && providers.length > 0 && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {providers.map((p) => {
+              const isSelected = selected.includes(p.providerId);
+              return (
+                <button
+                  key={p.providerId}
+                  type="button"
+                  onClick={() => toggleProvider(p)}
+                  aria-pressed={isSelected}
+                  className={`group inline-flex items-center gap-2 px-3 py-2 rounded-full border-[0.5px] text-[13px] font-body transition-colors duration-200 ease-gentle focus:outline-none focus-visible:border-lavender ${
+                    isSelected
+                      ? 'bg-lavender/15 text-lavender border-lavender/40'
+                      : 'bg-bg-surface text-prose-secondary border-border-subtle hover:border-border-muted hover:text-prose-primary'
+                  }`}
+                >
+                  {p.logoPath && (
+                    <img
+                      src={`https://image.tmdb.org/t/p/w92${p.logoPath}`}
+                      alt=""
+                      aria-hidden="true"
+                      className="w-5 h-5 rounded object-cover"
+                      loading="lazy"
+                    />
+                  )}
+                  <span>{p.providerName}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="h-4 text-right" role="status" aria-live="polite">
+            {saveError ? (
+              <span className="text-[11px] text-state-danger font-body italic">
+                Couldn&rsquo;t save. Try again.
+              </span>
+            ) : savedFlash ? (
+              <span className="text-[11px] text-state-success font-body">Saved</span>
+            ) : null}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function Profile() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [quotes, setQuotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -196,6 +347,11 @@ export default function Profile() {
           </div>
         </div>
       </header>
+
+      {/* Streaming subscriptions */}
+      <div className="mb-12">
+        <SubscriptionsSection user={user} onUpdated={refreshUser} />
+      </div>
 
       {/* Favourite quotes aggregation */}
       <section className="space-y-6 max-w-2xl">

@@ -37,6 +37,20 @@ const userSchema = new mongoose.Schema(
     avatar: {
       type: String,
     },
+    // Streaming services the user has declared they subscribe to. Used by
+    // Watchlist's "On your services" filter to highlight saved items
+    // currently reachable on those services. providerId matches TMDB's
+    // /watch/providers/* taxonomy (8 = Netflix, 337 = Disney+, etc.).
+    streamingSubscriptions: {
+      type: [
+        {
+          _id: false,
+          providerId: { type: Number, required: true },
+          providerName: { type: String, required: true, trim: true, maxlength: 100 },
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true }
 );

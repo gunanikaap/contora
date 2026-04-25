@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth.js';
 import { worksApi } from '../api/works.js';
+import { moviesApi } from '../api/movies.js';
+import { tvApi } from '../api/tv.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
@@ -46,9 +49,16 @@ function formatRuntime(min) {
 }
 
 export default function Watchlist() {
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('all');
   const [runtimeFilter, setRuntimeFilter] = useState('any');
+  const [streamingFilterOn, setStreamingFilterOn] = useState(
+    () => searchParams.get('streaming') === 'on'
+  );
+  const [providersByKey, setProvidersByKey] = useState({});
+  const [loadingProviders, setLoadingProviders] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [busyKeys, setBusyKeys] = useState(new Set());
@@ -56,6 +66,9 @@ export default function Watchlist() {
   const [promptRating, setPromptRating] = useState(null);
   const [modalBusy, setModalBusy] = useState(false);
   const navigate = useNavigate();
+  const userSubs = user?.streamingSubscriptions ?? [];
+  const userSubIds = userSubs.map((s) => s.providerId);
+  const region = localStorage.getItem('cineverse_region') || 'US';
 
   const load = useCallback(() => {
     setLoading(true);
@@ -70,6 +83,73 @@ export default function Watchlist() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // When the streaming filter is on, fetch watch-providers for every movie/TV
+  // entry not already in our local providersByKey map. Anime + book entries
+  // are skipped (no streaming taxonomy applies). The server caches per-item
+  // providers for 60 minutes, so subsequent filter activations are instant.
+  useEffect(() => {
+    if (!streamingFilterOn) return;
+    if (entries.length === 0) return;
+    const movieTvKeys = entries
+      .filter((e) => {
+        const wt = entryWorkType(e);
+        return wt === 'movie' || wt === 'tv';
+      })
+      .map(entryKey);
+    const missing = movieTvKeys.filter((k) => !(k in providersByKey));
+    if (missing.length === 0) return;
+    let cancelled = false;
+    setLoadingProviders(true);
+    Promise.all(
+      missing.map(async (key) => {
+        const [wt, id] = key.split(':');
+        const api = wt === 'tv' ? tvApi : moviesApi;
+        try {
+          const res = await api.getProviders(id);
+          return [key, res.data?.results ?? {}];
+        } catch {
+          return [key, null];
+        }
+      })
+    ).then((results) => {
+      if (cancelled) return;
+      setProvidersByKey((prev) => {
+        const next = { ...prev };
+        for (const [key, providers] of results) next[key] = providers;
+        return next;
+      });
+      setLoadingProviders(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // providersByKey is intentionally NOT a dep — it's the fanout target.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streamingFilterOn, entries]);
+
+  function toggleStreamingFilter() {
+    const next = !streamingFilterOn;
+    setStreamingFilterOn(next);
+    // Sync URL so a refresh keeps the filter on, and so the Home link's
+    // ?streaming=on entry parameter survives the page-load loop.
+    if (next) {
+      setSearchParams({ streaming: 'on' }, { replace: true });
+    } else {
+      const updated = new URLSearchParams(searchParams);
+      updated.delete('streaming');
+      setSearchParams(updated, { replace: true });
+    }
+  }
+
+  function entryIsOnUserServices(entry) {
+    const wt = entryWorkType(entry);
+    if (wt !== 'movie' && wt !== 'tv') return false;
+    const providers = providersByKey[entryKey(entry)];
+    if (!providers) return false;
+    const flatrate = providers[region]?.flatrate ?? [];
+    return flatrate.some((p) => userSubIds.includes(p.provider_id));
+  }
 
   function openPrompt(entry) {
     setPromptEntry(entry);
@@ -127,7 +207,11 @@ export default function Watchlist() {
     activeBucket.test(e.movieSnapshot?.runtime ?? null)
   );
 
-  const pickable = visibleByRuntime.filter((e) => VALID_WORK_TYPES.includes(entryWorkType(e)));
+  const visibleByStreaming = streamingFilterOn
+    ? visibleByRuntime.filter(entryIsOnUserServices)
+    : visibleByRuntime;
+
+  const pickable = visibleByStreaming.filter((e) => VALID_WORK_TYPES.includes(entryWorkType(e)));
 
   function handleSurprise() {
     if (pickable.length === 0) return;
@@ -202,6 +286,37 @@ export default function Watchlist() {
                 Movie = film length · TV/Anime = one episode · Book = reading time
               </span>
             </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <button
+                type="button"
+                onClick={toggleStreamingFilter}
+                aria-pressed={streamingFilterOn}
+                className={`text-[11px] font-body font-medium uppercase tracking-[0.1em] px-3 py-[6px] rounded-full transition-colors duration-200 ease-gentle focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavender ${
+                  streamingFilterOn
+                    ? 'bg-lavender/15 text-lavender'
+                    : 'text-prose-tertiary hover:text-prose-primary'
+                }`}
+              >
+                On your services
+              </button>
+              {streamingFilterOn && userSubs.length === 0 && (
+                <span className="text-[11px] text-prose-muted font-body">
+                  Add a service or two on{' '}
+                  <Link
+                    to="/profile"
+                    className="text-lavender hover:text-lavender-hover transition-colors duration-200"
+                  >
+                    your profile
+                  </Link>{' '}
+                  and the watchlist will know what to highlight.
+                </span>
+              )}
+              {streamingFilterOn && userSubs.length > 0 && loadingProviders && (
+                <span className="text-[11px] text-prose-muted font-body italic">
+                  Reading providers&hellip;
+                </span>
+              )}
+            </div>
           </div>
         )}
       </header>
@@ -249,9 +364,16 @@ export default function Watchlist() {
         </p>
       )}
 
-      {!loading && !error && visibleByRuntime.length > 0 && (
+      {!loading && !error && visibleByRuntime.length > 0 && visibleByStreaming.length === 0 &&
+        streamingFilterOn && userSubs.length > 0 && !loadingProviders && (
+          <p className="text-prose-tertiary font-body italic text-center py-16">
+            Nothing on your watchlist is on those services right now.
+          </p>
+        )}
+
+      {!loading && !error && visibleByStreaming.length > 0 && (
         <ul className="space-y-3">
-          {visibleByRuntime.map((entry) => {
+          {visibleByStreaming.map((entry) => {
             const wt = entryWorkType(entry);
             const key = entryKey(entry);
             const busy = busyKeys.has(key);

@@ -263,6 +263,22 @@ class TmdbService {
     return data;
   }
 
+  // Master providers list — used by the streaming-subscriptions UI on Profile.
+  // The list rarely changes (services launch/sunset on the order of months),
+  // so we cache permanently per region+mediaType. mediaType is 'movie' or 'tv'.
+  async getProvidersList({ region, mediaType = 'movie' }) {
+    const key = `providersList:${mediaType}:${region}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get(`/watch/providers/${mediaType}`, { watch_region: region });
+    if (data?.results?.length > 0) {
+      // Effectively permanent — the next list refresh after a server restart
+      // is fine. 30 days here just to give it an outer bound.
+      cache.set(key, data, 30 * 24 * 60 * 60 * 1000);
+    }
+    return data;
+  }
+
   // Person (Phase 6 cast/crew commit 2)
   getPerson(personId) {
     return this._get(`/person/${personId}`);

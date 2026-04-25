@@ -62,6 +62,16 @@ export async function getGenres(req, res, next) {
   }
 }
 
+export async function getProviders(req, res, next) {
+  try {
+    const { movieId } = req.params;
+    const providers = await tmdbService.getWatchProviders(movieId);
+    res.json({ results: providers });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function getMovieSimilar(req, res) {
   const { movieId } = req.params;
   let data;
