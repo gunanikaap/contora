@@ -1,8 +1,16 @@
 import axios from 'axios';
 import { env } from '../config/env.js';
+import { createTtlCache } from '../utils/ttlCache.js';
 
 const BASE_URL = 'https://www.googleapis.com/books/v1';
 const MAX_RESULTS = 20;
+
+// Google Books is the most quota-exposed of the three providers — anonymous
+// quota is 1000 req/day. Caching here has the largest direct payoff.
+// Search is still uncached (per-user query space).
+const TTL_30_MIN = 30 * 60 * 1000;
+const TTL_60_MIN = 60 * 60 * 1000;
+const cache = createTtlCache();
 
 class BooksService {
   constructor() {
@@ -32,44 +40,70 @@ class BooksService {
     }
   }
 
-  getNewReleases() {
-    return this._get('/volumes', {
+  async getNewReleases() {
+    const key = 'newReleases';
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/volumes', {
       q: 'subject:fiction',
       orderBy: 'newest',
       maxResults: MAX_RESULTS,
     });
+    if (data?.items?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
-  getPopular() {
-    return this._get('/volumes', {
+  async getPopular() {
+    const key = 'popular';
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/volumes', {
       q: 'subject:fantasy',
       orderBy: 'relevance',
       maxResults: MAX_RESULTS,
     });
+    if (data?.items?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
   search(query) {
+    // Intentionally uncached — per-user queries.
     return this._get('/volumes', { q: query, maxResults: MAX_RESULTS });
   }
 
-  getBySubject(subject) {
-    return this._get('/volumes', {
+  async getBySubject(subject) {
+    const key = `bySubject:${subject}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/volumes', {
       q: `subject:${subject}`,
       orderBy: 'relevance',
       maxResults: MAX_RESULTS,
     });
+    if (data?.items?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
-  getByAuthor(author) {
-    return this._get('/volumes', {
+  async getByAuthor(author) {
+    const key = `byAuthor:${author}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/volumes', {
       q: `inauthor:"${author}"`,
       orderBy: 'relevance',
       maxResults: MAX_RESULTS,
     });
+    if (data?.items?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
-  getDetails(volumeId) {
-    return this._get(`/volumes/${encodeURIComponent(volumeId)}`);
+  async getDetails(volumeId) {
+    const key = `details:${volumeId}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get(`/volumes/${encodeURIComponent(volumeId)}`);
+    if (data) cache.set(key, data, TTL_60_MIN);
+    return data;
   }
 }
 

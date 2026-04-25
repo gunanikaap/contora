@@ -1,8 +1,19 @@
 import axios from 'axios';
 import { env } from '../config/env.js';
+import { createTtlCache } from '../utils/ttlCache.js';
 
 const TMDB_PROFILE_BASE = 'https://image.tmdb.org/t/p/w185';
 const TMDB_CREW_JOBS = new Set(['Director', 'Writer', 'Screenplay']);
+
+// Short-TTL for lists that shift hour-to-hour on the provider (trending,
+// popular, top-rated, discover, by-genre). Longer TTL for individual works
+// which rarely change within a session. Search is intentionally NOT cached
+// (per-user queries, infinite key space, low hit rate). Person + credits
+// are NOT cached here either — personService caches at a higher level
+// (6-hour TTL per provider:id), which subsumes these inner calls.
+const TTL_30_MIN = 30 * 60 * 1000;
+const TTL_60_MIN = 60 * 60 * 1000;
+const cache = createTtlCache();
 
 // Reshape a TMDB movie/tv detail payload (with append_to_response=credits)
 // into the uniform { cast: [...], crew: [...] } shape served by /api/<type>/:id.
@@ -77,25 +88,46 @@ class TmdbService {
     }
   }
 
-  getTrending() {
-    return this._get('/trending/movie/week');
+  async getTrending() {
+    const key = 'trending:movie';
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/trending/movie/week');
+    if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
   search(query, page = 1) {
+    // Intentionally uncached — search keys are per-user queries.
     return this._get('/search/movie', { query, page });
   }
 
-  getByGenre(genreId, page = 1) {
-    return this._get('/discover/movie', { with_genres: genreId, page });
+  async getByGenre(genreId, page = 1) {
+    const key = `byGenre:movie:${genreId}:${page}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/discover/movie', { with_genres: genreId, page });
+    if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
-  getDetails(movieId) {
-    return this._get(`/movie/${movieId}`, { append_to_response: 'videos,credits' });
+  async getDetails(movieId) {
+    const key = `details:movie:${movieId}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get(`/movie/${movieId}`, { append_to_response: 'videos,credits' });
+    if (data) cache.set(key, data, TTL_60_MIN);
+    return data;
   }
 
   async getWatchProviders(movieId) {
+    const key = `watchProviders:movie:${movieId}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
     const data = await this._get(`/movie/${movieId}/watch/providers`);
-    return data.results ?? {};
+    const results = data.results ?? {};
+    if (Object.keys(results).length > 0) cache.set(key, results, TTL_60_MIN);
+    return results;
   }
 
   async getGenres() {
@@ -106,62 +138,122 @@ class TmdbService {
   }
 
   getMovieGenres(movieId) {
+    // Uncached here — recommendController has its own movieGenreCache Map
+    // for this exact path.
     return this._get(`/movie/${movieId}`);
   }
 
-  getReleaseDates(movieId) {
-    return this._get(`/movie/${movieId}/release_dates`);
+  async getReleaseDates(movieId) {
+    const key = `releaseDates:${movieId}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get(`/movie/${movieId}/release_dates`);
+    if (data?.results?.length > 0) cache.set(key, data, TTL_60_MIN);
+    return data;
   }
 
-  getRecommendations(movieId) {
-    return this._get(`/movie/${movieId}/recommendations`);
+  async getRecommendations(movieId) {
+    const key = `recommendations:movie:${movieId}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get(`/movie/${movieId}/recommendations`);
+    if (data?.results?.length > 0) cache.set(key, data, TTL_60_MIN);
+    return data;
   }
 
-  getTvRecommendations(tvId) {
-    return this._get(`/tv/${tvId}/recommendations`);
+  async getTvRecommendations(tvId) {
+    const key = `recommendations:tv:${tvId}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get(`/tv/${tvId}/recommendations`);
+    if (data?.results?.length > 0) cache.set(key, data, TTL_60_MIN);
+    return data;
   }
 
-  discoverByGenres({ genreIds, page = 1, minVoteCount = 100 }) {
-    return this._get('/discover/movie', {
+  async discoverByGenres({ genreIds, page = 1, minVoteCount = 100 }) {
+    // Cache key encodes the exact query shape. Different mood requests with
+    // overlapping genre sets will hit distinct keys, which is correct.
+    const key = `discover:${[...genreIds].sort().join(',')}:${page}:${minVoteCount}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/discover/movie', {
       with_genres: genreIds.join(','),
       sort_by: 'popularity.desc',
       'vote_count.gte': minVoteCount,
       page,
     });
+    if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
   // TV methods (Phase 2)
-  getTrendingTv() {
-    return this._get('/trending/tv/week');
+  async getTrendingTv() {
+    const key = 'trending:tv';
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/trending/tv/week');
+    if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
-  getPopularTv(page = 1) {
-    return this._get('/tv/popular', { page });
+  async getPopularTv(page = 1) {
+    const key = `popular:tv:${page}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/tv/popular', { page });
+    if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
-  getTopRatedTv(page = 1) {
-    return this._get('/tv/top_rated', { page });
+  async getTopRatedTv(page = 1) {
+    const key = `topRated:tv:${page}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/tv/top_rated', { page });
+    if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
   searchTv(query, page = 1) {
+    // Intentionally uncached — per-user queries.
     return this._get('/search/tv', { query, page });
   }
 
-  getTvByGenre(genreId, page = 1) {
-    return this._get('/discover/tv', { with_genres: genreId, page });
+  async getTvByGenre(genreId, page = 1) {
+    const key = `byGenre:tv:${genreId}:${page}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/discover/tv', { with_genres: genreId, page });
+    if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
-  getTvDetails(tvId) {
-    return this._get(`/tv/${tvId}`, { append_to_response: 'videos,credits' });
+  async getTvDetails(tvId) {
+    const key = `details:tv:${tvId}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get(`/tv/${tvId}`, { append_to_response: 'videos,credits' });
+    if (data) cache.set(key, data, TTL_60_MIN);
+    return data;
   }
 
   async getTvWatchProviders(tvId) {
+    const key = `watchProviders:tv:${tvId}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
     const data = await this._get(`/tv/${tvId}/watch/providers`);
-    return data.results ?? {};
+    const results = data.results ?? {};
+    if (Object.keys(results).length > 0) cache.set(key, results, TTL_60_MIN);
+    return results;
   }
 
-  getTvContentRatings(tvId) {
-    return this._get(`/tv/${tvId}/content_ratings`);
+  async getTvContentRatings(tvId) {
+    const key = `contentRatings:tv:${tvId}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get(`/tv/${tvId}/content_ratings`);
+    if (data?.results?.length > 0) cache.set(key, data, TTL_60_MIN);
+    return data;
   }
 
   async getTvGenres() {

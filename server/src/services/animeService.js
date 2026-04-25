@@ -1,10 +1,18 @@
 import axios from 'axios';
+import { createTtlCache } from '../utils/ttlCache.js';
 
 const BASE_URL = 'https://api.jikan.moe/v4';
 const MAX_CONCURRENT = 2;
 const SPACING_MS = 400;
 const JITTER_MS = 50;
 const RETRY_DELAY_MS = 1500;
+
+// Cache hits short-circuit the rate-limit queue entirely, which is the
+// biggest win here — Jikan's 3 req/sec cap is the tightest of the three
+// providers. Search uncached (per-user); person delegated to personService.
+const TTL_30_MIN = 30 * 60 * 1000;
+const TTL_60_MIN = 60 * 60 * 1000;
+const cache = createTtlCache();
 
 class AnimeService {
   constructor() {
@@ -64,36 +72,67 @@ class AnimeService {
     return this._enqueue(() => attempt(1));
   }
 
-  getTrending() {
-    return this._get('/seasons/now');
+  async getTrending() {
+    const key = 'trending';
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/seasons/now');
+    if (data?.data?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
-  getTopRated(page = 1) {
-    return this._get('/top/anime', { page });
+  async getTopRated(page = 1) {
+    const key = `topRated:${page}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/top/anime', { page });
+    if (data?.data?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
   search(query, page = 1) {
+    // Intentionally uncached — per-user queries.
     return this._get('/anime', { q: query, limit: 20, page });
   }
 
-  getByGenre(genreId, page = 1) {
-    return this._get('/anime', { genres: genreId, page });
+  async getByGenre(genreId, page = 1) {
+    const key = `byGenre:${genreId}:${page}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/anime', { genres: genreId, page });
+    if (data?.data?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
   }
 
-  getDetails(animeId) {
-    return this._get(`/anime/${animeId}/full`);
+  async getDetails(animeId) {
+    const key = `details:${animeId}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get(`/anime/${animeId}/full`);
+    if (data?.data) cache.set(key, data, TTL_60_MIN);
+    return data;
   }
 
-  getRecommendations(animeId) {
-    return this._get(`/anime/${animeId}/recommendations`);
+  async getRecommendations(animeId) {
+    const key = `recommendations:${animeId}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get(`/anime/${animeId}/recommendations`);
+    if (data?.data?.length > 0) cache.set(key, data, TTL_60_MIN);
+    return data;
   }
 
-  // Jikan's /full endpoint does NOT include staff; fetch separately.
-  // Throughput note: detail-page load now costs 2 Jikan calls instead of 1.
-  // The shared queue (3 req/sec, 400ms spacing) absorbs this; if it becomes
-  // hot, consider caching staff per animeId.
-  getStaff(animeId) {
-    return this._get(`/anime/${animeId}/staff`);
+  // Jikan's /full endpoint does NOT include staff; fetch separately. The
+  // cache here is the biggest single relief for Jikan throughput — the
+  // staff endpoint was identified in an earlier audit as the costliest
+  // detail-page companion call.
+  async getStaff(animeId) {
+    const key = `staff:${animeId}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get(`/anime/${animeId}/staff`);
+    if (data?.data?.length > 0) cache.set(key, data, TTL_60_MIN);
+    return data;
   }
 
   // Person endpoint — bio + anime list in one call.
