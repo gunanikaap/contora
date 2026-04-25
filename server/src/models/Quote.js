@@ -21,6 +21,7 @@ const quoteSchema = new mongoose.Schema(
     text: { type: String, required: true, maxlength: 2000, trim: true },
     context: { type: String, maxlength: 200, trim: true, default: '' },
     speaker: { type: String, maxlength: 100, trim: true, default: '' },
+    shareToken: { type: String, default: null, unique: true, sparse: true },
   },
   { timestamps: true }
 );

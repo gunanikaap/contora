@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth.js';
 import { worksApi } from '../api/works.js';
+import { shareApi } from '../api/share.js';
+import { shareOrCopy } from '../utils/share.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
+import ShareLinkModal from '../components/ShareLinkModal.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
@@ -43,12 +47,47 @@ function formatRuntime(min) {
 }
 
 export default function Watched() {
+  const { user, refreshUser } = useAuth();
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('all');
   const [ratingsMap, setRatingsMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [copiedFlash, setCopiedFlash] = useState(false);
+
+  const watchedShareUrl = user?.watchedShareToken
+    ? `${window.location.origin}/share/watched/${user.watchedShareToken}`
+    : null;
+
+  async function handleShareClick() {
+    let url = watchedShareUrl;
+    if (!url) {
+      const res = await shareApi.generateWatched();
+      url = res.data.url;
+      await refreshUser();
+    }
+    try {
+      const result = await shareOrCopy({ title: 'My watched list', url });
+      if (result === 'copied') {
+        setCopiedFlash(true);
+        setTimeout(() => setCopiedFlash(false), 1500);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleGenerateWatchedShare() {
+    await shareApi.generateWatched();
+    await refreshUser();
+  }
+
+  async function handleRevokeWatchedShare() {
+    await shareApi.revokeWatched();
+    await refreshUser();
+  }
 
   const load = useCallback(() => {
     setLoading(true);
@@ -104,7 +143,8 @@ export default function Watched() {
   return (
     <div className="max-w-[1100px] mx-auto px-5 md:px-8 py-10 md:py-14">
       <header className="mb-8 space-y-4">
-        <div>
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
+          <div>
           <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
             Watched
           </h1>
@@ -115,11 +155,41 @@ export default function Watched() {
                 : `${entries.length} ${entries.length === 1 ? 'work' : 'works'} in your record.`}
             </p>
           )}
+          </div>
+          {!loading && !error && entries.length > 0 && (
+            <div className="flex items-center gap-3 flex-wrap">
+              <Button variant="secondary" size="md" onClick={handleShareClick}>
+                Share watched list
+              </Button>
+              <button
+                type="button"
+                onClick={() => setShareModalOpen(true)}
+                className="text-[13px] text-prose-tertiary hover:text-prose-primary font-body transition-colors duration-200 focus:outline-none focus-visible:underline"
+              >
+                Manage link
+              </button>
+              {copiedFlash && (
+                <span className="text-[11px] text-state-success font-body" role="status" aria-live="polite">
+                  Copied!
+                </span>
+              )}
+            </div>
+          )}
         </div>
         {!loading && !error && entries.length > 0 && (
           <TypeFilter value={filter} onChange={setFilter} />
         )}
       </header>
+
+      <ShareLinkModal
+        open={shareModalOpen}
+        title="Share watched list"
+        itemLabel="watched list"
+        url={watchedShareUrl}
+        onGenerate={handleGenerateWatchedShare}
+        onRevoke={handleRevokeWatchedShare}
+        onClose={() => setShareModalOpen(false)}
+      />
 
       {loading && (
         <div className="flex justify-center py-32">

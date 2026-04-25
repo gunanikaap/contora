@@ -1,0 +1,22 @@
+import { Router } from 'express';
+import {
+  getPublicYear,
+  getPublicQuote,
+  getPublicRating,
+  getPublicWatchlist,
+  getPublicWatched,
+  getPublicProfile,
+} from '../controllers/publicController.js';
+
+// No auth — these are the read-only public endpoints behind owner-issued
+// share tokens. Invalid or revoked tokens 404.
+const router = Router();
+
+router.get('/year/:token',      getPublicYear);
+router.get('/quote/:token',     getPublicQuote);
+router.get('/rating/:token',    getPublicRating);
+router.get('/watchlist/:token', getPublicWatchlist);
+router.get('/watched/:token',   getPublicWatched);
+router.get('/profile/:token',   getPublicProfile);
+
+export default router;

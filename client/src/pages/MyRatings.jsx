@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { worksApi } from '../api/works.js';
+import { shareApi } from '../api/share.js';
+import { shareOrCopy } from '../utils/share.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
+import ShareLinkModal from '../components/ShareLinkModal.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 
@@ -45,6 +48,46 @@ export default function MyRatings() {
   const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [sharingRating, setSharingRating] = useState(null);
+
+  const sharingRatingUrl = sharingRating?.shareToken
+    ? `${window.location.origin}/share/rating/${sharingRating.shareToken}`
+    : null;
+
+  function applyShareTokenLocally(ratingId, shareToken) {
+    setRatings((prev) => prev.map((r) => (r._id === ratingId ? { ...r, shareToken } : r)));
+    setSharingRating((prev) => (prev && prev._id === ratingId ? { ...prev, shareToken } : prev));
+  }
+
+  async function handleQuickShare(r) {
+    let token = r.shareToken;
+    if (!token) {
+      const res = await shareApi.generateRating(r._id);
+      token = res.data.token;
+      applyShareTokenLocally(r._id, token);
+    }
+    const url = `${window.location.origin}/share/rating/${token}`;
+    try {
+      await shareOrCopy({
+        title: `My rating: ${r.movieSnapshot?.title ?? 'a work'}`,
+        url,
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleGenerateRatingShare() {
+    if (!sharingRating) return;
+    const res = await shareApi.generateRating(sharingRating._id);
+    applyShareTokenLocally(sharingRating._id, res.data.token);
+  }
+
+  async function handleRevokeRatingShare() {
+    if (!sharingRating) return;
+    await shareApi.revokeRating(sharingRating._id);
+    applyShareTokenLocally(sharingRating._id, null);
+  }
 
   const load = useCallback(() => {
     setLoading(true);
@@ -127,6 +170,16 @@ export default function MyRatings() {
         </p>
       )}
 
+      <ShareLinkModal
+        open={sharingRating !== null}
+        title="Share rating"
+        itemLabel={sharingRating?.movieSnapshot?.title ?? 'rating'}
+        url={sharingRatingUrl}
+        onGenerate={handleGenerateRatingShare}
+        onRevoke={handleRevokeRatingShare}
+        onClose={() => setSharingRating(null)}
+      />
+
       {!loading && !error && visible.length > 0 && (
         <ul className="space-y-3">
           {visible.map((r) => {
@@ -183,6 +236,20 @@ export default function MyRatings() {
                       >
                         Edit rating
                       </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleQuickShare(r)}
+                      >
+                        Share
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={() => setSharingRating(r)}
+                        className="text-[13px] text-prose-tertiary hover:text-prose-primary font-body transition-colors duration-200 px-3 py-[9px] focus:outline-none focus-visible:underline"
+                      >
+                        Manage link
+                      </button>
                       <Button
                         variant="ghost"
                         size="sm"

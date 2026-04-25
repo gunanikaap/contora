@@ -49,8 +49,10 @@ function formatRuntime(min) {
 }
 
 export default function Watchlist() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [copiedFlash, setCopiedFlash] = useState(false);
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('all');
   const [runtimeFilter, setRuntimeFilter] = useState('any');
@@ -69,6 +71,38 @@ export default function Watchlist() {
   const userSubs = user?.streamingSubscriptions ?? [];
   const userSubIds = userSubs.map((s) => s.providerId);
   const region = localStorage.getItem('cineverse_region') || 'US';
+
+  const watchlistShareUrl = user?.watchlistShareToken
+    ? `${window.location.origin}/share/watchlist/${user.watchlistShareToken}`
+    : null;
+
+  async function handleShareClick() {
+    let url = watchlistShareUrl;
+    if (!url) {
+      const res = await shareApi.generateWatchlist();
+      url = res.data.url;
+      await refreshUser();
+    }
+    try {
+      const result = await shareOrCopy({ title: 'My watchlist', url });
+      if (result === 'copied') {
+        setCopiedFlash(true);
+        setTimeout(() => setCopiedFlash(false), 1500);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleGenerateWatchlistShare() {
+    await shareApi.generateWatchlist();
+    await refreshUser();
+  }
+
+  async function handleRevokeWatchlistShare() {
+    await shareApi.revokeWatchlist();
+    await refreshUser();
+  }
 
   const load = useCallback(() => {
     setLoading(true);
@@ -247,15 +281,32 @@ export default function Watchlist() {
             )}
           </div>
           {!loading && !error && entries.length > 0 && (
-            <Button
-              variant="primary"
-              size="md"
-              onClick={handleSurprise}
-              disabled={pickable.length === 0}
-              title={surpriseTitle}
-            >
-              🎲 Surprise me
-            </Button>
+            <div className="flex items-center gap-3 flex-wrap">
+              <Button variant="secondary" size="md" onClick={handleShareClick}>
+                Share watchlist
+              </Button>
+              <button
+                type="button"
+                onClick={() => setShareModalOpen(true)}
+                className="text-[13px] text-prose-tertiary hover:text-prose-primary font-body transition-colors duration-200 focus:outline-none focus-visible:underline"
+              >
+                Manage link
+              </button>
+              {copiedFlash && (
+                <span className="text-[11px] text-state-success font-body" role="status" aria-live="polite">
+                  Copied!
+                </span>
+              )}
+              <Button
+                variant="primary"
+                size="md"
+                onClick={handleSurprise}
+                disabled={pickable.length === 0}
+                title={surpriseTitle}
+              >
+                🎲 Surprise me
+              </Button>
+            </div>
           )}
         </div>
 
@@ -439,6 +490,16 @@ export default function Watchlist() {
           })}
         </ul>
       )}
+
+      <ShareLinkModal
+        open={shareModalOpen}
+        title="Share watchlist"
+        itemLabel="watchlist"
+        url={watchlistShareUrl}
+        onGenerate={handleGenerateWatchlistShare}
+        onRevoke={handleRevokeWatchlistShare}
+        onClose={() => setShareModalOpen(false)}
+      />
 
       {/* Mark as watched modal — design-system §7.7 */}
       {promptEntry && (

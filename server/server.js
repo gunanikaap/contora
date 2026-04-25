@@ -21,6 +21,8 @@ import exportRoutes from './src/routes/exportRoutes.js';
 import yearInReviewRoutes from './src/routes/yearInReviewRoutes.js';
 import userRoutes from './src/routes/userRoutes.js';
 import streamingRoutes from './src/routes/streamingRoutes.js';
+import shareRoutes from './src/routes/shareRoutes.js';
+import publicRoutes from './src/routes/publicRoutes.js';
 import passport from './src/config/passport.js';
 import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
 
@@ -57,6 +59,8 @@ app.use('/api/export', exportRoutes);
 app.use('/api/year-in-review', yearInReviewRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/streaming', streamingRoutes);
+app.use('/api/share', shareRoutes);
+app.use('/api/public', publicRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

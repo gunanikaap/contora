@@ -4,6 +4,8 @@ import { useAuth } from '../hooks/useAuth.js';
 import { quotesApi } from '../api/quotes.js';
 import { streamingApi } from '../api/streaming.js';
 import { usersApi } from '../api/users.js';
+import { shareApi } from '../api/share.js';
+import { shareOrCopy } from '../utils/share.js';
 import Avatar from '../components/ui/Avatar.jsx';
 import Button from '../components/ui/Button.jsx';
 import Chip from '../components/ui/Chip.jsx';
@@ -11,6 +13,7 @@ import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import QuoteModal from '../components/QuoteModal.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import ShareLinkModal from '../components/ShareLinkModal.jsx';
 
 const DETAIL_PATH = {
   movie: (id) => `/movies/${id}`,
@@ -223,6 +226,77 @@ export default function Profile() {
   const [showModal, setShowModal] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
+  const [sharingQuote, setSharingQuote] = useState(null);
+  const [profileShareModalOpen, setProfileShareModalOpen] = useState(false);
+  const [profileCopiedFlash, setProfileCopiedFlash] = useState(false);
+
+  const sharingQuoteUrl = sharingQuote?.shareToken
+    ? `${window.location.origin}/share/quote/${sharingQuote.shareToken}`
+    : null;
+
+  const profileShareUrl = user?.profileShareToken
+    ? `${window.location.origin}/share/profile/${user.profileShareToken}`
+    : null;
+
+  function applyQuoteShareToken(quoteId, shareToken) {
+    setQuotes((prev) => prev.map((q) => (q._id === quoteId ? { ...q, shareToken } : q)));
+    setSharingQuote((prev) => (prev && prev._id === quoteId ? { ...prev, shareToken } : prev));
+  }
+
+  async function handleQuickShareQuote(quote) {
+    let token = quote.shareToken;
+    if (!token) {
+      const res = await shareApi.generateQuote(quote._id);
+      token = res.data.token;
+      applyQuoteShareToken(quote._id, token);
+    }
+    const url = `${window.location.origin}/share/quote/${token}`;
+    try {
+      await shareOrCopy({ title: 'A quote I saved', url });
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleGenerateQuoteShare() {
+    if (!sharingQuote) return;
+    const res = await shareApi.generateQuote(sharingQuote._id);
+    applyQuoteShareToken(sharingQuote._id, res.data.token);
+  }
+
+  async function handleRevokeQuoteShare() {
+    if (!sharingQuote) return;
+    await shareApi.revokeQuote(sharingQuote._id);
+    applyQuoteShareToken(sharingQuote._id, null);
+  }
+
+  async function handleGenerateProfileShare() {
+    await shareApi.generateProfile();
+    await refreshUser();
+  }
+
+  async function handleRevokeProfileShare() {
+    await shareApi.revokeProfile();
+    await refreshUser();
+  }
+
+  async function handleProfileQuickShare() {
+    let url = profileShareUrl;
+    if (!url) {
+      const res = await shareApi.generateProfile();
+      url = res.data.url;
+      await refreshUser();
+    }
+    try {
+      const result = await shareOrCopy({ title: 'My CineVerse archive', url });
+      if (result === 'copied') {
+        setProfileCopiedFlash(true);
+        setTimeout(() => setProfileCopiedFlash(false), 1500);
+      }
+    } catch {
+      // ignore
+    }
+  }
   // Holds the pending auto-clear for deleteError so a stale timer from a prior
   // failure can't fire and blank out a fresh failure's message.
   const deleteErrorTimerRef = useRef(null);
@@ -344,6 +418,25 @@ export default function Profile() {
             >
               Settings →
             </Link>
+            <button
+              type="button"
+              onClick={handleProfileQuickShare}
+              className="text-lavender hover:text-lavender-hover transition-colors duration-200 focus:outline-none focus-visible:underline"
+            >
+              Share my profile →
+            </button>
+            <button
+              type="button"
+              onClick={() => setProfileShareModalOpen(true)}
+              className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200 focus:outline-none focus-visible:underline"
+            >
+              Manage profile link
+            </button>
+            {profileCopiedFlash && (
+              <span className="text-state-success" role="status" aria-live="polite">
+                Copied!
+              </span>
+            )}
           </div>
         </div>
       </header>
@@ -432,6 +525,20 @@ export default function Profile() {
                   <div className="absolute top-0 right-0 flex gap-3 text-[11px] font-body opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity duration-200 ease-gentle">
                     <button
                       type="button"
+                      onClick={() => handleQuickShareQuote(quote)}
+                      className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200"
+                    >
+                      Share
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSharingQuote(quote)}
+                      className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200"
+                    >
+                      Manage
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openEditModal(quote)}
                       className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200"
                     >
@@ -451,6 +558,26 @@ export default function Profile() {
           </ul>
         )}
       </section>
+
+      <ShareLinkModal
+        open={sharingQuote !== null}
+        title="Share quote"
+        itemLabel="quote"
+        url={sharingQuoteUrl}
+        onGenerate={handleGenerateQuoteShare}
+        onRevoke={handleRevokeQuoteShare}
+        onClose={() => setSharingQuote(null)}
+      />
+
+      <ShareLinkModal
+        open={profileShareModalOpen}
+        title="Share my profile"
+        itemLabel="profile"
+        url={profileShareUrl}
+        onGenerate={handleGenerateProfileShare}
+        onRevoke={handleRevokeProfileShare}
+        onClose={() => setProfileShareModalOpen(false)}
+      />
 
       <QuoteModal
         open={showModal}

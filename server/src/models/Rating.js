@@ -26,6 +26,7 @@ const ratingSchema = new mongoose.Schema(
       releaseDate: String,
       runtime: { type: Number, default: null },
     },
+    shareToken: { type: String, default: null, unique: true, sparse: true },
   },
   { timestamps: true }
 );

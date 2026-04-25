@@ -138,6 +138,41 @@ function computeHighlights(consumedInYear, ratingsInYear, quotesInYear) {
   return { topRated, firstWatched, mostRecentQuote };
 }
 
+// Extracted for reuse by the public-share endpoint, which resolves a token to
+// a user and then needs the same aggregation shape this controller produces.
+export async function aggregateYearInReview(userId, year) {
+  const now = new Date();
+  const currentYear = now.getUTCFullYear();
+  const isCurrentYear = year === currentYear;
+
+  const [consumed, ratings, quotes] = await Promise.all([
+    consumedRepository.findByUser(userId),
+    ratingRepository.findByUser(userId),
+    quoteRepository.findByUser(userId),
+  ]);
+
+  const { start, end } = yearBoundsUtc(year);
+  const consumedInYear = consumed.filter((c) => inRange(c.createdAt, start, end));
+  const ratingsInYear = ratings.filter((r) => inRange(r.createdAt, start, end));
+  const quotesInYear = quotes.filter((q) => inRange(q.createdAt, start, end));
+
+  const prevBounds = yearBoundsUtc(year - 1);
+  const previousYearAvailable =
+    consumed.some((c) => inRange(c.createdAt, prevBounds.start, prevBounds.end)) ||
+    ratings.some((r) => inRange(r.createdAt, prevBounds.start, prevBounds.end)) ||
+    quotes.some((q) => inRange(q.createdAt, prevBounds.start, prevBounds.end));
+
+  return {
+    year,
+    isCurrentYear,
+    isPartial: isCurrentYear,
+    totals: computeTotals(consumedInYear, ratingsInYear, quotesInYear),
+    monthlyBreakdown: buildMonthlyBreakdown(consumedInYear),
+    highlights: computeHighlights(consumedInYear, ratingsInYear, quotesInYear),
+    previousYearAvailable,
+  };
+}
+
 export async function getYearInReview(req, res, next) {
   try {
     const rawYear = req.params.year;
@@ -147,42 +182,8 @@ export async function getYearInReview(req, res, next) {
         error: `Invalid year "${rawYear}". Expected a 4-digit year between 1900 and 2100.`,
       });
     }
-
-    const userId = req.user._id;
-    const now = new Date();
-    const currentYear = now.getUTCFullYear();
-    const isCurrentYear = year === currentYear;
-
-    // Fetch the user's full records across the three collections, then filter
-    // by year in JS. With a single-user, typical-size corpus this is simpler
-    // than adding new repository methods and fast enough — a power user with
-    // ~800 total docs filters in ~1–2 ms.
-    const [consumed, ratings, quotes] = await Promise.all([
-      consumedRepository.findByUser(userId),
-      ratingRepository.findByUser(userId),
-      quoteRepository.findByUser(userId),
-    ]);
-
-    const { start, end } = yearBoundsUtc(year);
-    const consumedInYear = consumed.filter((c) => inRange(c.createdAt, start, end));
-    const ratingsInYear = ratings.filter((r) => inRange(r.createdAt, start, end));
-    const quotesInYear = quotes.filter((q) => inRange(q.createdAt, start, end));
-
-    const prevBounds = yearBoundsUtc(year - 1);
-    const previousYearAvailable =
-      consumed.some((c) => inRange(c.createdAt, prevBounds.start, prevBounds.end)) ||
-      ratings.some((r) => inRange(r.createdAt, prevBounds.start, prevBounds.end)) ||
-      quotes.some((q) => inRange(q.createdAt, prevBounds.start, prevBounds.end));
-
-    res.json({
-      year,
-      isCurrentYear,
-      isPartial: isCurrentYear,
-      totals: computeTotals(consumedInYear, ratingsInYear, quotesInYear),
-      monthlyBreakdown: buildMonthlyBreakdown(consumedInYear),
-      highlights: computeHighlights(consumedInYear, ratingsInYear, quotesInYear),
-      previousYearAvailable,
-    });
+    const payload = await aggregateYearInReview(req.user._id, year);
+    res.json(payload);
   } catch (err) {
     next(err);
   }

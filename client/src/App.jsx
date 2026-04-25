@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
 import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
@@ -34,6 +34,14 @@ const Person = lazy(() => import('./pages/Person.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 const YearInReview = lazy(() => import('./pages/YearInReview.jsx'));
 
+// Public share pages — no auth, no navbar. Each splits into its own chunk.
+const YearInReviewShare = lazy(() => import('./pages/share/YearInReviewShare.jsx'));
+const QuoteShare        = lazy(() => import('./pages/share/QuoteShare.jsx'));
+const RatingShare       = lazy(() => import('./pages/share/RatingShare.jsx'));
+const WatchlistShare    = lazy(() => import('./pages/share/WatchlistShare.jsx'));
+const WatchedShare      = lazy(() => import('./pages/share/WatchedShare.jsx'));
+const ProfileShare      = lazy(() => import('./pages/share/ProfileShare.jsx'));
+
 function RouteFallback() {
   return (
     <div className="flex items-center justify-center py-32">
@@ -45,14 +53,27 @@ function RouteFallback() {
 export default function App() {
   return (
     <AuthProvider>
+      <AppLayout />
+    </AuthProvider>
+  );
+}
+
+function AppLayout() {
+  const location = useLocation();
+  // Public share pages render their own ShareChrome wordmark + footer.
+  // Skip the global navbar (and skip-link) so they don't double-up.
+  const isShareRoute = location.pathname.startsWith('/share/');
+  return (
       <div className="min-h-screen">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-lavender focus:text-bg-deep focus:px-5 focus:py-3 focus:rounded-lg focus:font-body focus:font-medium focus:text-[14px] focus:tracking-[0.01em] focus:outline-none"
-        >
-          Skip to main content
-        </a>
-        <Navbar />
+        {!isShareRoute && (
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-lavender focus:text-bg-deep focus:px-5 focus:py-3 focus:rounded-lg focus:font-body focus:font-medium focus:text-[14px] focus:tracking-[0.01em] focus:outline-none"
+          >
+            Skip to main content
+          </a>
+        )}
+        {!isShareRoute && <Navbar />}
         <main id="main-content">
           <Suspense fallback={<RouteFallback />}>
             <Routes>
@@ -106,10 +127,15 @@ export default function App() {
                 path="/year/:year"
                 element={<ProtectedRoute><YearInReview /></ProtectedRoute>}
               />
+              <Route path="/share/year/:token"      element={<YearInReviewShare />} />
+              <Route path="/share/quote/:token"     element={<QuoteShare />} />
+              <Route path="/share/rating/:token"    element={<RatingShare />} />
+              <Route path="/share/watchlist/:token" element={<WatchlistShare />} />
+              <Route path="/share/watched/:token"   element={<WatchedShare />} />
+              <Route path="/share/profile/:token"   element={<ProfileShare />} />
             </Routes>
           </Suspense>
         </main>
       </div>
-    </AuthProvider>
   );
 }

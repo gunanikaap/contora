@@ -1,0 +1,27 @@
+import { Router } from 'express';
+import { requireAuth } from '../middleware/auth.js';
+import {
+  generateYear, revokeYear,
+  generateQuote, revokeQuote,
+  generateRating, revokeRating,
+  generateWatchlist, revokeWatchlist,
+  generateWatched, revokeWatched,
+  generateProfile, revokeProfile,
+} from '../controllers/shareController.js';
+
+const router = Router();
+
+router.post  ('/year/:year',          requireAuth, generateYear);
+router.delete('/year/:year',          requireAuth, revokeYear);
+router.post  ('/quote/:quoteId',      requireAuth, generateQuote);
+router.delete('/quote/:quoteId',      requireAuth, revokeQuote);
+router.post  ('/rating/:ratingId',    requireAuth, generateRating);
+router.delete('/rating/:ratingId',    requireAuth, revokeRating);
+router.post  ('/watchlist',           requireAuth, generateWatchlist);
+router.delete('/watchlist',           requireAuth, revokeWatchlist);
+router.post  ('/watched',             requireAuth, generateWatched);
+router.delete('/watched',             requireAuth, revokeWatched);
+router.post  ('/profile',             requireAuth, generateProfile);
+router.delete('/profile',             requireAuth, revokeProfile);
+
+export default router;

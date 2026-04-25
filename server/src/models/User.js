@@ -51,9 +51,29 @@ const userSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    // Owner-controlled public share tokens. Each is a base64url string from
+    // crypto.randomBytes(16); regenerating replaces the old value, revoking
+    // sets it to null. Sparse uniqueness lets multiple users keep null tokens
+    // simultaneously without colliding on the unique index.
+    yearShareTokens: {
+      type: [
+        {
+          _id: false,
+          year: { type: Number, required: true },
+          token: { type: String, required: true },
+          createdAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
+    watchlistShareToken: { type: String, default: null, unique: true, sparse: true },
+    watchedShareToken:   { type: String, default: null, unique: true, sparse: true },
+    profileShareToken:   { type: String, default: null, unique: true, sparse: true },
   },
   { timestamps: true }
 );
+
+userSchema.index({ 'yearShareTokens.token': 1 }, { sparse: true });
 
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../hooks/useAuth.js';
 import { quotesApi } from '../api/quotes.js';
+import { shareApi } from '../api/share.js';
+import { shareOrCopy } from '../utils/share.js';
 import QuoteModal from './QuoteModal.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import ShareLinkModal from './ShareLinkModal.jsx';
 import Button from './ui/Button.jsx';
 
 function formatAttribution(speaker, context) {
@@ -27,6 +30,43 @@ export default function QuotesSection({ workType, workId }) {
   const [editingQuote, setEditingQuote] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [error, setError] = useState(null);
+  const [sharingQuote, setSharingQuote] = useState(null);
+
+  const sharingQuoteUrl = sharingQuote?.shareToken
+    ? `${window.location.origin}/share/quote/${sharingQuote.shareToken}`
+    : null;
+
+  function applyShareTokenLocally(quoteId, shareToken) {
+    setQuotes((prev) => prev.map((q) => (q._id === quoteId ? { ...q, shareToken } : q)));
+    setSharingQuote((prev) => (prev && prev._id === quoteId ? { ...prev, shareToken } : prev));
+  }
+
+  async function handleQuickShare(quote) {
+    let token = quote.shareToken;
+    if (!token) {
+      const res = await shareApi.generateQuote(quote._id);
+      token = res.data.token;
+      applyShareTokenLocally(quote._id, token);
+    }
+    const url = `${window.location.origin}/share/quote/${token}`;
+    try {
+      await shareOrCopy({ title: 'A quote I saved', url });
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleGenerateQuoteShare() {
+    if (!sharingQuote) return;
+    const res = await shareApi.generateQuote(sharingQuote._id);
+    applyShareTokenLocally(sharingQuote._id, res.data.token);
+  }
+
+  async function handleRevokeQuoteShare() {
+    if (!sharingQuote) return;
+    await shareApi.revokeQuote(sharingQuote._id);
+    applyShareTokenLocally(sharingQuote._id, null);
+  }
 
   useEffect(() => {
     if (!user || !workType || !workId) return undefined;
@@ -135,6 +175,20 @@ export default function QuotesSection({ workType, workId }) {
               <div className="absolute top-0 right-0 flex gap-3 text-[11px] font-body opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity duration-200 ease-gentle">
                 <button
                   type="button"
+                  onClick={() => handleQuickShare(quote)}
+                  className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200"
+                >
+                  Share
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSharingQuote(quote)}
+                  className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200"
+                >
+                  Manage
+                </button>
+                <button
+                  type="button"
                   onClick={() => openEditModal(quote)}
                   className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200"
                 >
@@ -156,6 +210,16 @@ export default function QuotesSection({ workType, workId }) {
       <Button variant="secondary" size="sm" onClick={openAddModal}>
         Add a favourite quote
       </Button>
+
+      <ShareLinkModal
+        open={sharingQuote !== null}
+        title="Share quote"
+        itemLabel="quote"
+        url={sharingQuoteUrl}
+        onGenerate={handleGenerateQuoteShare}
+        onRevoke={handleRevokeQuoteShare}
+        onClose={() => setSharingQuote(null)}
+      />
 
       <QuoteModal
         open={showModal}

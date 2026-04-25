@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { yearInReviewApi } from '../api/yearInReviewApi.js';
+import { shareApi } from '../api/share.js';
+import { useAuth } from '../hooks/useAuth.js';
+import ShareLinkModal from '../components/ShareLinkModal.jsx';
+import { shareOrCopy } from '../utils/share.js';
 import Spinner from '../components/ui/Spinner.jsx';
 import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
@@ -207,9 +211,48 @@ export default function YearInReview() {
   const currentYear = new Date().getUTCFullYear();
   const isFuture = yearIsValid && year > currentYear;
 
+  const { user, refreshUser } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [copiedFlash, setCopiedFlash] = useState(false);
+
+  const yearTokenEntry = (user?.yearShareTokens ?? []).find((e) => e.year === year);
+  const yearShareUrl = yearTokenEntry
+    ? `${window.location.origin}/share/year/${yearTokenEntry.token}`
+    : null;
+
+  async function handleShareClick() {
+    let url = yearShareUrl;
+    if (!url) {
+      const res = await shareApi.generateYear(year);
+      url = res.data.url;
+      await refreshUser();
+    }
+    try {
+      const result = await shareOrCopy({
+        title: `My ${year} year in review`,
+        url,
+      });
+      if (result === 'copied') {
+        setCopiedFlash(true);
+        setTimeout(() => setCopiedFlash(false), 1500);
+      }
+    } catch {
+      // fallback flash
+    }
+  }
+
+  async function handleGenerateOrRegenerate() {
+    await shareApi.generateYear(year);
+    await refreshUser();
+  }
+
+  async function handleRevoke() {
+    await shareApi.revokeYear(year);
+    await refreshUser();
+  }
 
   const load = useCallback(() => {
     if (!yearIsValid) {
@@ -323,7 +366,36 @@ export default function YearInReview() {
         <p className="font-display italic text-body-l text-prose-secondary max-w-[560px] mt-8">
           {subtitle}
         </p>
+        {!isFuture && hasAnyData && (
+          <div className="flex flex-wrap items-center gap-3 mt-8">
+            <Button variant="secondary" size="sm" onClick={handleShareClick}>
+              Share this year
+            </Button>
+            <button
+              type="button"
+              onClick={() => setShareModalOpen(true)}
+              className="text-[13px] text-prose-tertiary hover:text-prose-primary font-body transition-colors duration-200 focus:outline-none focus-visible:underline"
+            >
+              Manage link
+            </button>
+            {copiedFlash && (
+              <span className="text-[11px] text-state-success font-body" role="status" aria-live="polite">
+                Copied!
+              </span>
+            )}
+          </div>
+        )}
       </section>
+
+      <ShareLinkModal
+        open={shareModalOpen}
+        title="Share this year"
+        itemLabel={`${year} year-in-review`}
+        url={yearShareUrl}
+        onGenerate={handleGenerateOrRegenerate}
+        onRevoke={handleRevoke}
+        onClose={() => setShareModalOpen(false)}
+      />
 
       {/* By the numbers — skipped entirely on future years */}
       {!isFuture && (
