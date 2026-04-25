@@ -33,6 +33,8 @@ const Surprise = lazy(() => import('./pages/Surprise.jsx'));
 const Person = lazy(() => import('./pages/Person.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 const YearInReview = lazy(() => import('./pages/YearInReview.jsx'));
+const Lists = lazy(() => import('./pages/Lists.jsx'));
+const ListDetail = lazy(() => import('./pages/ListDetail.jsx'));
 
 // Public share pages — no auth, no navbar. Each splits into its own chunk.
 const YearInReviewShare = lazy(() => import('./pages/share/YearInReviewShare.jsx'));
@@ -41,6 +43,7 @@ const RatingShare       = lazy(() => import('./pages/share/RatingShare.jsx'));
 const WatchlistShare    = lazy(() => import('./pages/share/WatchlistShare.jsx'));
 const WatchedShare      = lazy(() => import('./pages/share/WatchedShare.jsx'));
 const ProfileShare      = lazy(() => import('./pages/share/ProfileShare.jsx'));
+const ListShare         = lazy(() => import('./pages/share/ListShare.jsx'));
 
 function RouteFallback() {
   return (
@@ -127,12 +130,21 @@ function AppLayout() {
                 path="/year/:year"
                 element={<ProtectedRoute><YearInReview /></ProtectedRoute>}
               />
+              <Route
+                path="/lists"
+                element={<ProtectedRoute><Lists /></ProtectedRoute>}
+              />
+              <Route
+                path="/lists/:listId"
+                element={<ProtectedRoute><ListDetail /></ProtectedRoute>}
+              />
               <Route path="/share/year/:token"      element={<YearInReviewShare />} />
               <Route path="/share/quote/:token"     element={<QuoteShare />} />
               <Route path="/share/rating/:token"    element={<RatingShare />} />
               <Route path="/share/watchlist/:token" element={<WatchlistShare />} />
               <Route path="/share/watched/:token"   element={<WatchedShare />} />
               <Route path="/share/profile/:token"   element={<ProfileShare />} />
+              <Route path="/share/list/:token"      element={<ListShare />} />
             </Routes>
           </Suspense>
         </main>

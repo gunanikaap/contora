@@ -7,6 +7,7 @@ import {
   generateWatchlist, revokeWatchlist,
   generateWatched, revokeWatched,
   generateProfile, revokeProfile,
+  generateList, revokeList,
 } from '../controllers/shareController.js';
 
 const router = Router();
@@ -23,5 +24,7 @@ router.post  ('/watched',             requireAuth, generateWatched);
 router.delete('/watched',             requireAuth, revokeWatched);
 router.post  ('/profile',             requireAuth, generateProfile);
 router.delete('/profile',             requireAuth, revokeProfile);
+router.post  ('/list/:listId',        requireAuth, generateList);
+router.delete('/list/:listId',        requireAuth, revokeList);
 
 export default router;

@@ -2,6 +2,7 @@ import { env } from '../config/env.js';
 import User from '../models/User.js';
 import Quote from '../models/Quote.js';
 import Rating from '../models/Rating.js';
+import listRepository from '../repositories/listRepository.js';
 import { generateShareToken } from '../utils/shareToken.js';
 
 // Build the public URL the owner shares. CLIENT_URL is the same origin used
@@ -138,3 +139,34 @@ export const generateWatched = watched.generate;
 export const revokeWatched = watched.revoke;
 export const generateProfile = profile.generate;
 export const revokeProfile = profile.revoke;
+
+// ─── Lists ──────────────────────────────────────────────────────
+
+export async function generateList(req, res, next) {
+  try {
+    const token = generateShareToken();
+    const updated = await listRepository.setShareToken(
+      req.user._id,
+      req.params.listId,
+      token
+    );
+    if (!updated) return res.status(404).json({ error: 'List not found' });
+    res.json({ token, url: buildShareUrl(`/share/list/${token}`) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function revokeList(req, res, next) {
+  try {
+    const updated = await listRepository.setShareToken(
+      req.user._id,
+      req.params.listId,
+      null
+    );
+    if (!updated) return res.status(404).json({ error: 'List not found' });
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+}

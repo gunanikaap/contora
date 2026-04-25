@@ -4,10 +4,12 @@ import { animeApi } from '../api/anime.js';
 import { worksApi } from '../api/works.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useWorkStatus } from '../hooks/useWorkStatus.js';
+import { listsApi } from '../api/lists.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
 import Chip from '../components/ui/Chip.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
+import AddToListMenu from '../components/AddToListMenu.jsx';
 import RatingNoteField from '../components/RatingNoteField.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
@@ -33,8 +35,17 @@ export default function AnimeDetails() {
   const [savedBusy, setSavedBusy] = useState(false);
   const [watchedBusy, setWatchedBusy] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
+  const [userLists, setUserLists] = useState([]);
 
   const workStatus = useWorkStatus(animeId, 'anime');
+
+  useEffect(() => {
+    if (!user) return;
+    listsApi
+      .list()
+      .then((res) => setUserLists(res.data?.lists ?? []))
+      .catch(() => {});
+  }, [user]);
 
   function buildSnapshot() {
     if (!anime) return {};
@@ -209,6 +220,20 @@ export default function AnimeDetails() {
     </div>
   );
 
+  const inListsCount = user
+    ? userLists.filter((l) => l.itemKeys.includes(`anime:${animeId}`)).length
+    : 0;
+  const addToListLabel = inListsCount > 0
+    ? `In ${inListsCount} ${inListsCount === 1 ? 'list' : 'lists'}`
+    : 'Add to list';
+  const listSnapshot = anime
+    ? {
+        title: anime.title,
+        posterUrl: anime.poster_url ?? null,
+        year: Number(anime.release_date?.slice(0, 4)) || null,
+      }
+    : null;
+
   const actionButtons = user && !workStatus.loading && (
     <>
       <Button
@@ -227,6 +252,15 @@ export default function AnimeDetails() {
       >
         {workStatus.isConsumed ? 'Watched ✓' : 'Mark as watched'}
       </Button>
+      {listSnapshot && (
+        <AddToListMenu
+          workType="anime"
+          workId={String(animeId)}
+          snapshot={listSnapshot}
+          buttonLabel={addToListLabel}
+          onChange={(next) => setUserLists(next)}
+        />
+      )}
     </>
   );
 

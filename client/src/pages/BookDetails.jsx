@@ -4,10 +4,12 @@ import { booksApi } from '../api/books.js';
 import { worksApi } from '../api/works.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useWorkStatus } from '../hooks/useWorkStatus.js';
+import { listsApi } from '../api/lists.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
 import Chip from '../components/ui/Chip.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
+import AddToListMenu from '../components/AddToListMenu.jsx';
 import RatingNoteField from '../components/RatingNoteField.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
@@ -28,8 +30,17 @@ export default function BookDetails() {
   const [savedBusy, setSavedBusy] = useState(false);
   const [watchedBusy, setWatchedBusy] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
+  const [userLists, setUserLists] = useState([]);
 
   const workStatus = useWorkStatus(volumeId, 'book');
+
+  useEffect(() => {
+    if (!user) return;
+    listsApi
+      .list()
+      .then((res) => setUserLists(res.data?.lists ?? []))
+      .catch(() => {});
+  }, [user]);
 
   function buildSnapshot() {
     if (!book) return {};
@@ -190,6 +201,20 @@ export default function BookDetails() {
     </div>
   );
 
+  const inListsCount = user
+    ? userLists.filter((l) => l.itemKeys.includes(`book:${volumeId}`)).length
+    : 0;
+  const addToListLabel = inListsCount > 0
+    ? `In ${inListsCount} ${inListsCount === 1 ? 'list' : 'lists'}`
+    : 'Add to list';
+  const listSnapshot = book
+    ? {
+        title: book.title,
+        posterUrl: book.poster_url ?? null,
+        year: Number(book.release_date?.slice(0, 4)) || null,
+      }
+    : null;
+
   const actionButtons = user && !workStatus.loading && (
     <>
       <Button
@@ -208,6 +233,15 @@ export default function BookDetails() {
       >
         {workStatus.isConsumed ? 'Read ✓' : 'Mark as read'}
       </Button>
+      {listSnapshot && (
+        <AddToListMenu
+          workType="book"
+          workId={String(volumeId)}
+          snapshot={listSnapshot}
+          buttonLabel={addToListLabel}
+          onChange={(next) => setUserLists(next)}
+        />
+      )}
     </>
   );
 

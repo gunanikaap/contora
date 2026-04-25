@@ -6,6 +6,7 @@ import {
   getPublicWatchlist,
   getPublicWatched,
   getPublicProfile,
+  getPublicList,
 } from '../controllers/publicController.js';
 
 // No auth — these are the read-only public endpoints behind owner-issued
@@ -18,5 +19,6 @@ router.get('/rating/:token',    getPublicRating);
 router.get('/watchlist/:token', getPublicWatchlist);
 router.get('/watched/:token',   getPublicWatched);
 router.get('/profile/:token',   getPublicProfile);
+router.get('/list/:token',      getPublicList);
 
 export default router;

@@ -94,6 +94,7 @@ export default function Navbar() {
           <>
             <NavLink to="/watchlist" className={navLinkClass}>Watchlist</NavLink>
             <NavLink to="/watched" className={navLinkClass}>Watched</NavLink>
+            <NavLink to="/lists" className={navLinkClass}>Lists</NavLink>
             <NavLink to="/surprise" className={navLinkClass}>Surprise Me</NavLink>
             <NavLink to="/my-ratings" className={navLinkClass}>My Ratings</NavLink>
             <NavLink

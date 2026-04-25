@@ -5,6 +5,7 @@ import savedForLaterRepository from '../repositories/savedForLaterRepository.js'
 import consumedRepository from '../repositories/consumedRepository.js';
 import ratingRepository from '../repositories/ratingRepository.js';
 import quoteRepository from '../repositories/quoteRepository.js';
+import listRepository from '../repositories/listRepository.js';
 import { aggregateYearInReview } from './yearInReviewController.js';
 
 // Public endpoints expose ONLY the shared content + the owner's display name
@@ -132,6 +133,34 @@ function workTypeBucket(workType) {
   if (workType === 'anime') return 'anime';
   if (workType === 'book') return 'books';
   return null;
+}
+
+// ─── List ───────────────────────────────────────────────────────
+
+export async function getPublicList(req, res, next) {
+  try {
+    const { token } = req.params;
+    const list = await listRepository.findByShareToken(token);
+    if (!list) return res.status(404).json({ error: 'Share link not found' });
+    const owner = await User.findById(list.userId);
+    res.json({
+      ownerDisplayName: ownerDisplayName(owner),
+      list: {
+        name: list.name,
+        description: list.description ?? '',
+        items: (list.items ?? []).map((i) => ({
+          workType: i.workType,
+          workId: i.workId,
+          snapshot: i.snapshot ?? null,
+          addedAt: i.addedAt,
+        })),
+        createdAt: list.createdAt,
+        updatedAt: list.updatedAt,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function getPublicProfile(req, res, next) {

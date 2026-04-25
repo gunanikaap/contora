@@ -13,4 +13,5 @@ export const publicApi = {
   getWatchlist(token) { return publicClient.get(`/public/watchlist/${token}`); },
   getWatched(token)   { return publicClient.get(`/public/watched/${token}`); },
   getProfile(token)   { return publicClient.get(`/public/profile/${token}`); },
+  getList(token)      { return publicClient.get(`/public/list/${token}`); },
 };

@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth.js';
 import { quotesApi } from '../api/quotes.js';
 import { streamingApi } from '../api/streaming.js';
 import { usersApi } from '../api/users.js';
+import { listsApi } from '../api/lists.js';
 import { shareApi } from '../api/share.js';
 import { shareOrCopy } from '../utils/share.js';
 import Avatar from '../components/ui/Avatar.jsx';
@@ -71,6 +72,62 @@ function extractErrorMessage(err, fallback) {
 
 function getStoredRegion() {
   return localStorage.getItem('cineverse_region') || 'US';
+}
+
+function YourListsSection() {
+  const [lists, setLists] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    listsApi
+      .list()
+      .then((res) => { if (!cancelled) setLists(res.data?.lists ?? []); })
+      .catch(() => { if (!cancelled) setLists([]); });
+    return () => { cancelled = true; };
+  }, []);
+  if (lists === null) return null;
+  const preview = lists.slice(0, 3);
+  return (
+    <section className="space-y-5 max-w-2xl">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-display italic text-[22px] leading-[1.3] text-prose-primary">
+          Your lists
+        </h2>
+        {lists.length > 3 && (
+          <Link
+            to="/lists"
+            className="text-[13px] text-lavender hover:text-lavender-hover transition-colors duration-200 font-body"
+          >
+            View all →
+          </Link>
+        )}
+      </div>
+      {lists.length === 0 ? (
+        <p className="text-prose-secondary font-body italic text-[14px]">
+          No lists yet — start one from any detail page.
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {preview.map((list) => (
+            <li key={list._id}>
+              <Link
+                to={`/lists/${list._id}`}
+                className="block bg-bg-surface border-[0.5px] border-border-subtle rounded-lg px-4 py-3 transition-colors duration-200 hover:border-border-muted focus:outline-none focus-visible:border-lavender"
+              >
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-display text-[16px] text-prose-primary truncate">
+                    {list.name}
+                  </span>
+                  <span className="text-[12px] text-prose-tertiary font-body shrink-0">
+                    {list.itemCount} {list.itemCount === 1 ? 'work' : 'works'}
+                  </span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 function SubscriptionsSection({ user, onUpdated }) {
@@ -440,6 +497,11 @@ export default function Profile() {
           </div>
         </div>
       </header>
+
+      {/* Lists preview */}
+      <div className="mb-12">
+        <YourListsSection />
+      </div>
 
       {/* Streaming subscriptions */}
       <div className="mb-12">
