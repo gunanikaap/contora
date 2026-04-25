@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { worksApi } from '../api/works.js';
 
 // Per-session cache keyed by "workType:workId" so MovieDetails doesn't re-fetch on every render.
@@ -10,6 +10,9 @@ function cacheKey(workType, workId) {
 
 export function useWorkStatus(workId, workType = 'movie') {
   const key = cacheKey(workType, workId);
+  // Aborts the 3-endpoint Promise.all when the user navigates to a different
+  // work or unmounts mid-fetch.
+  const abortRef = useRef(null);
 
   const [state, setState] = useState(() => {
     const cached = statusCache.get(key);
@@ -18,12 +21,16 @@ export function useWorkStatus(workId, workType = 'movie') {
 
   const fetchStatus = useCallback(async () => {
     if (!workId) return;
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const { signal } = controller;
     setState((s) => ({ ...s, loading: true }));
     try {
       const [savedRes, consumedRes, ratingRes] = await Promise.all([
-        worksApi.checkSaved(workType, String(workId)),
-        worksApi.checkConsumed(workType, String(workId)),
-        worksApi.getMyRatingForWork(workType, String(workId)),
+        worksApi.checkSaved(workType, String(workId), { signal }),
+        worksApi.checkConsumed(workType, String(workId), { signal }),
+        worksApi.getMyRatingForWork(workType, String(workId), { signal }),
       ]);
       const next = {
         isSaved: savedRes.data.inList ?? false,
@@ -34,7 +41,8 @@ export function useWorkStatus(workId, workType = 'movie') {
       };
       statusCache.set(key, next);
       setState(next);
-    } catch {
+    } catch (err) {
+      if (err?.name === 'CanceledError') return;
       setState((s) => ({ ...s, loading: false }));
     }
   }, [workId, workType, key]);
@@ -45,6 +53,9 @@ export function useWorkStatus(workId, workType = 'movie') {
     } else {
       setState({ ...statusCache.get(key), loading: false });
     }
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, [key, fetchStatus]);
 
   const save = useCallback(async (movieSnapshot) => {

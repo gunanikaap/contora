@@ -96,26 +96,28 @@ export default function SimilarWorks({ workType, workId }) {
     const api = API_BY_TYPE[workType];
     if (!api) return undefined;
 
-    let cancelled = false;
+    // Replaces the previous `cancelled` boolean — AbortController does the
+    // same setState-after-unmount guard plus actually cancels the outbound
+    // request when the user navigates between works.
+    const controller = new AbortController();
     setLoading(true);
     setError(false);
     api
-      .getSimilar(String(workId))
+      .getSimilar(String(workId), { signal: controller.signal })
       .then((res) => {
-        if (cancelled) return;
         setItems(Array.isArray(res.data?.items) ? res.data.items : []);
       })
-      .catch(() => {
-        if (cancelled) return;
+      .catch((err) => {
+        if (err.name === 'CanceledError') return;
         setError(true);
       })
       .finally(() => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setLoading(false);
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [workType, workId]);
 

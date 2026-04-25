@@ -1,23 +1,23 @@
 import apiClient from './client.js';
 
 export const booksApi = {
-  getNewReleases() {
-    return apiClient.get('/books/new-releases');
+  getNewReleases(config = {}) {
+    return apiClient.get('/books/new-releases', config);
   },
 
-  getPopular() {
-    return apiClient.get('/books/popular');
+  getPopular(config = {}) {
+    return apiClient.get('/books/popular', config);
   },
 
-  search(q) {
-    return apiClient.get('/books/search', { params: { q } });
+  search(q, config = {}) {
+    return apiClient.get('/books/search', { params: { q }, ...config });
   },
 
-  getDetails(volumeId) {
-    return apiClient.get(`/books/${volumeId}`);
+  getDetails(volumeId, config = {}) {
+    return apiClient.get(`/books/${volumeId}`, config);
   },
 
-  getSimilar(volumeId) {
-    return apiClient.get(`/books/${volumeId}/similar`);
+  getSimilar(volumeId, config = {}) {
+    return apiClient.get(`/books/${volumeId}/similar`, config);
   },
 };

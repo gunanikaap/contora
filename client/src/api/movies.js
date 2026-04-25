@@ -1,31 +1,34 @@
 import apiClient from './client.js';
 
+// Methods accept an optional axios config (e.g., { signal }) as the last arg
+// so callers in cancellation-aware components can thread an AbortController
+// through. Other callers pass nothing and get the default behavior.
 export const moviesApi = {
-  getTrending() {
-    return apiClient.get('/movies/trending');
+  getTrending(config = {}) {
+    return apiClient.get('/movies/trending', config);
   },
 
-  search(q, page = 1) {
-    return apiClient.get('/movies/search', { params: { q, page } });
+  search(q, page = 1, config = {}) {
+    return apiClient.get('/movies/search', { params: { q, page }, ...config });
   },
 
-  getGenres() {
-    return apiClient.get('/movies/genres');
+  getGenres(config = {}) {
+    return apiClient.get('/movies/genres', config);
   },
 
-  getByGenre(genreId, page = 1) {
-    return apiClient.get(`/movies/genre/${genreId}`, { params: { page } });
+  getByGenre(genreId, page = 1, config = {}) {
+    return apiClient.get(`/movies/genre/${genreId}`, { params: { page }, ...config });
   },
 
-  getDetails(movieId) {
-    return apiClient.get(`/movies/${movieId}`);
+  getDetails(movieId, config = {}) {
+    return apiClient.get(`/movies/${movieId}`, config);
   },
 
-  getSimilar(movieId) {
-    return apiClient.get(`/movies/${movieId}/similar`);
+  getSimilar(movieId, config = {}) {
+    return apiClient.get(`/movies/${movieId}/similar`, config);
   },
 
-  getProviders(movieId) {
-    return apiClient.get(`/movies/${movieId}/providers`);
+  getProviders(movieId, config = {}) {
+    return apiClient.get(`/movies/${movieId}/providers`, config);
   },
 };

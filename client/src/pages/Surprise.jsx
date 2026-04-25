@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { recommendApi } from '../api/recommend.js';
 import { weatherToMood } from '../utils/weatherMood.js';
@@ -127,6 +127,16 @@ export default function Surprise() {
   const [error, setError] = useState(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherError, setWeatherError] = useState(null);
+  // Aborts the in-flight recommendation fetch when the user changes type
+  // mid-load or navigates away — prevents stale results from clobbering
+  // a newer pick.
+  const abortRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
+  }, []);
 
   function resetToMood() {
     setScreen('mood');
@@ -158,18 +168,26 @@ export default function Surprise() {
   }
 
   async function fetchRecommendation(mood, workType) {
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const { signal } = controller;
     setLoading(true);
     setError(null);
     setItems([]);
     setRerollIndex(0);
     try {
-      const res = await recommendApi.getRecommendation({ mood, workType });
+      const res = await recommendApi.getRecommendation(
+        { mood, workType },
+        { signal }
+      );
       const raw = Array.isArray(res.data?.items) ? res.data.items : [];
       setItems(raw);
-    } catch {
+    } catch (err) {
+      if (err?.name === 'CanceledError') return;
       setError(true);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }
 

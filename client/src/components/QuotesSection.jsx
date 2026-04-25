@@ -70,20 +70,25 @@ export default function QuotesSection({ workType, workId }) {
 
   useEffect(() => {
     if (!user || !workType || !workId) return undefined;
-    let cancelled = false;
+    // Replaces the previous `cancelled` boolean — AbortController does the
+    // same setState-after-unmount guard plus actually cancels the outbound
+    // request when the user navigates between works.
+    const controller = new AbortController();
     setError(null);
     quotesApi
-      .listMine({ workType, workId: String(workId) })
+      .listMine(
+        { workType, workId: String(workId) },
+        { signal: controller.signal }
+      )
       .then((res) => {
-        if (cancelled) return;
         setQuotes(res.data.items ?? []);
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (err.name === 'CanceledError') return;
         setError(extractErrorMessage(err, 'Could not load your quotes.'));
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [user, workType, workId]);
 

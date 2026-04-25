@@ -1,39 +1,39 @@
 import apiClient from './client.js';
 
 export const tvApi = {
-  getTrending() {
-    return apiClient.get('/tv/trending');
+  getTrending(config = {}) {
+    return apiClient.get('/tv/trending', config);
   },
 
-  getPopular(page = 1) {
-    return apiClient.get('/tv/popular', { params: { page } });
+  getPopular(page = 1, config = {}) {
+    return apiClient.get('/tv/popular', { params: { page }, ...config });
   },
 
-  getTopRated(page = 1) {
-    return apiClient.get('/tv/top-rated', { params: { page } });
+  getTopRated(page = 1, config = {}) {
+    return apiClient.get('/tv/top-rated', { params: { page }, ...config });
   },
 
-  search(q, page = 1) {
-    return apiClient.get('/tv/search', { params: { q, page } });
+  search(q, page = 1, config = {}) {
+    return apiClient.get('/tv/search', { params: { q, page }, ...config });
   },
 
-  getGenres() {
-    return apiClient.get('/tv/genres');
+  getGenres(config = {}) {
+    return apiClient.get('/tv/genres', config);
   },
 
-  getByGenre(genreId, page = 1) {
-    return apiClient.get(`/tv/genre/${genreId}`, { params: { page } });
+  getByGenre(genreId, page = 1, config = {}) {
+    return apiClient.get(`/tv/genre/${genreId}`, { params: { page }, ...config });
   },
 
-  getDetails(tvId) {
-    return apiClient.get(`/tv/${tvId}`);
+  getDetails(tvId, config = {}) {
+    return apiClient.get(`/tv/${tvId}`, config);
   },
 
-  getSimilar(tvId) {
-    return apiClient.get(`/tv/${tvId}/similar`);
+  getSimilar(tvId, config = {}) {
+    return apiClient.get(`/tv/${tvId}/similar`, config);
   },
 
-  getProviders(tvId) {
-    return apiClient.get(`/tv/${tvId}/providers`);
+  getProviders(tvId, config = {}) {
+    return apiClient.get(`/tv/${tvId}/providers`, config);
   },
 };

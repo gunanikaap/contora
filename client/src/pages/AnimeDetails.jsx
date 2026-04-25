@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { animeApi } from '../api/anime.js';
 import { worksApi } from '../api/works.js';
@@ -38,6 +38,8 @@ export default function AnimeDetails() {
   const [userLists, setUserLists] = useState([]);
 
   const workStatus = useWorkStatus(animeId, 'anime');
+  // Aborts the in-flight load on navigation between works or unmount.
+  const abortRef = useRef(null);
 
   useEffect(() => {
     if (!user) return;
@@ -58,23 +60,34 @@ export default function AnimeDetails() {
   }
 
   const load = useCallback(() => {
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const { signal } = controller;
     setLoading(true);
     setErrorStatus(null);
     animeApi
-      .getDetails(animeId)
+      .getDetails(animeId, { signal })
       .then((res) => setAnime(res.data))
       .catch((err) => {
+        if (err.name === 'CanceledError') return;
         setErrorStatus(err.response?.status === 404 ? 404 : 'unreachable');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (signal.aborted) return;
+        setLoading(false);
+      });
     worksApi
-      .getWorkRating('anime', String(animeId))
+      .getWorkRating('anime', String(animeId), { signal })
       .then((res) => setCommunityRating({ average: res.data.average, count: res.data.count }))
       .catch(() => {});
   }, [animeId]);
 
   useEffect(() => {
     load();
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, [load]);
 
   async function handleRate(value) {

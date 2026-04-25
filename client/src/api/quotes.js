@@ -9,11 +9,11 @@ export const quotesApi = {
     return apiClient.post('/quotes', { workType, workId, text, context, speaker });
   },
 
-  listMine({ workType, workId } = {}) {
+  listMine({ workType, workId } = {}, config = {}) {
     const params = {};
     if (workType) params.workType = workType;
     if (workId) params.workId = workId;
-    return apiClient.get('/quotes/mine', { params });
+    return apiClient.get('/quotes/mine', { params, ...config });
   },
 
   get(id) {

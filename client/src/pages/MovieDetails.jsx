@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { moviesApi } from '../api/movies.js';
 import { worksApi } from '../api/works.js';
@@ -37,6 +37,10 @@ export default function MovieDetails() {
   const [userLists, setUserLists] = useState([]);
 
   const workStatus = useWorkStatus(movieId, 'movie');
+  // Aborts the in-flight load when the user navigates to a different movie
+  // (or unmounts the page) so a stale 155 fetch can't race a new 272 fetch
+  // and overwrite the displayed work.
+  const abortRef = useRef(null);
 
   useEffect(() => {
     if (!user) return;
@@ -57,23 +61,34 @@ export default function MovieDetails() {
   }
 
   const load = useCallback(() => {
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const { signal } = controller;
     setLoading(true);
     setErrorStatus(null);
     moviesApi
-      .getDetails(movieId)
+      .getDetails(movieId, { signal })
       .then((res) => setMovie(res.data))
       .catch((err) => {
+        if (err.name === 'CanceledError') return;
         setErrorStatus(err.response?.status === 404 ? 404 : 'unreachable');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (signal.aborted) return;
+        setLoading(false);
+      });
     worksApi
-      .getWorkRating('movie', String(movieId))
+      .getWorkRating('movie', String(movieId), { signal })
       .then((res) => setCommunityRating({ average: res.data.average, count: res.data.count }))
       .catch(() => {});
   }, [movieId]);
 
   useEffect(() => {
     load();
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, [load]);
 
   async function handleRate(value) {

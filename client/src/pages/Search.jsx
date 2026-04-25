@@ -118,19 +118,30 @@ export default function Search() {
   const [searched, setSearched] = useState(false);
   const debounceRef = useRef(null);
   // Tracks the most recent in-flight query so stale Promise.allSettled responses can be dropped.
+  // Belt-and-suspenders alongside the AbortController below: if a response arrives in the brief
+  // window between abort signal dispatch and the actual cancellation, this guard still drops it.
   const lastQueryRef = useRef('');
+  // Aborts the in-flight 4-provider fan-out when the user types again. One controller per
+  // runSearch call; aborting it cancels all four outbound requests cleanly, freeing Jikan's
+  // rate-limit budget rather than letting old queries serialize through the queue.
+  const abortRef = useRef(null);
 
   const runSearch = useCallback((trimmed) => {
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const { signal } = controller;
+
     setLoading(true);
     setError(false);
     setFailedProviders([]);
     setSearched(true);
     lastQueryRef.current = trimmed;
     Promise.allSettled([
-      moviesApi.search(trimmed),
-      tvApi.search(trimmed),
-      animeApi.search(trimmed),
-      booksApi.search(trimmed),
+      moviesApi.search(trimmed, 1, { signal }),
+      tvApi.search(trimmed, 1, { signal }),
+      animeApi.search(trimmed, 1, { signal }),
+      booksApi.search(trimmed, 1, { signal }),
     ]).then((settled) => {
       if (lastQueryRef.current !== trimmed) return;
       const perProvider = [];
@@ -196,9 +207,12 @@ export default function Search() {
 
   // Clear the debounce timer on unmount so a pending setTimeout doesn't fire
   // setSearchParams / setLoading after the component has left the tree.
+  // Same cleanup also aborts any in-flight 4-provider fan-out so requests
+  // don't keep traveling the rate-limit queue once the user has navigated away.
   useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (abortRef.current) abortRef.current.abort();
     };
   }, []);
 

@@ -9,8 +9,8 @@ export const worksApi = {
   getSavedList() {
     return apiClient.get('/saved/me');
   },
-  checkSaved(workType, workId) {
-    return apiClient.get(`/saved/contains/${enc(workType)}/${enc(workId)}`);
+  checkSaved(workType, workId, config = {}) {
+    return apiClient.get(`/saved/contains/${enc(workType)}/${enc(workId)}`, config);
   },
   addToSaved({ workId, workType = 'movie', movieSnapshot }) {
     return apiClient.post('/saved', { workId, workType, movieSnapshot });
@@ -23,8 +23,8 @@ export const worksApi = {
   getConsumedList() {
     return apiClient.get('/consumed/me');
   },
-  checkConsumed(workType, workId) {
-    return apiClient.get(`/consumed/contains/${enc(workType)}/${enc(workId)}`);
+  checkConsumed(workType, workId, config = {}) {
+    return apiClient.get(`/consumed/contains/${enc(workType)}/${enc(workId)}`, config);
   },
   markConsumed({ workId, workType = 'movie', movieSnapshot }) {
     return apiClient.post('/consumed', { workId, workType, movieSnapshot });
@@ -37,11 +37,11 @@ export const worksApi = {
   getMyRatings() {
     return apiClient.get('/ratings/me');
   },
-  getWorkRating(workType, workId) {
-    return apiClient.get(`/ratings/${enc(workType)}/${enc(workId)}`);
+  getWorkRating(workType, workId, config = {}) {
+    return apiClient.get(`/ratings/${enc(workType)}/${enc(workId)}`, config);
   },
-  getMyRatingForWork(workType, workId) {
-    return apiClient.get(`/ratings/${enc(workType)}/${enc(workId)}/mine`);
+  getMyRatingForWork(workType, workId, config = {}) {
+    return apiClient.get(`/ratings/${enc(workType)}/${enc(workId)}/mine`, config);
   },
   rate({ workId, workType = 'movie', value, movieSnapshot }) {
     return apiClient.post('/ratings', { workId, workType, value, movieSnapshot });
