@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Spinner from './components/ui/Spinner.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 // Eager — primary flow pages. Loading them up front keeps Home, category
 // browse, and library navigation instant after initial paint.
@@ -78,8 +79,9 @@ function AppLayout() {
         )}
         {!isShareRoute && <Navbar />}
         <main id="main-content">
-          <Suspense fallback={<RouteFallback />}>
-            <Routes>
+          <ErrorBoundary>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/movies" element={<MoviesHome />} />
               <Route path="/login" element={<Login />} />
@@ -145,8 +147,9 @@ function AppLayout() {
               <Route path="/share/watched/:token"   element={<WatchedShare />} />
               <Route path="/share/profile/:token"   element={<ProfileShare />} />
               <Route path="/share/list/:token"      element={<ListShare />} />
-            </Routes>
-          </Suspense>
+              </Routes>
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
   );
