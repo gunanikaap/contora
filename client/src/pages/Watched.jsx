@@ -8,6 +8,7 @@ import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
+import { useToast } from '../components/ui/Toast.jsx';
 import ShareLinkModal from '../components/ShareLinkModal.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
@@ -48,6 +49,7 @@ function formatRuntime(min) {
 
 export default function Watched() {
   const { user, refreshUser } = useAuth();
+  const { showSuccess } = useToast();
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('all');
   const [ratingsMap, setRatingsMap] = useState({});
@@ -55,7 +57,6 @@ export default function Watched() {
   const [error, setError] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [copiedFlash, setCopiedFlash] = useState(false);
 
   const watchedShareUrl = user?.watchedShareToken
     ? `${window.location.origin}/share/watched/${user.watchedShareToken}`
@@ -70,10 +71,7 @@ export default function Watched() {
     }
     try {
       const result = await shareOrCopy({ title: 'My watched list', url });
-      if (result === 'copied') {
-        setCopiedFlash(true);
-        setTimeout(() => setCopiedFlash(false), 1500);
-      }
+      if (result === 'copied') showSuccess('Link copied.');
     } catch {
       // ignore
     }
@@ -168,11 +166,6 @@ export default function Watched() {
               >
                 Manage link
               </button>
-              {copiedFlash && (
-                <span className="text-[11px] text-state-success font-body" role="status" aria-live="polite">
-                  Copied!
-                </span>
-              )}
             </div>
           )}
         </div>

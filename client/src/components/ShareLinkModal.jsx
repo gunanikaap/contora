@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from './ui/Button.jsx';
+import { useToast } from './ui/Toast.jsx';
 
 // Owner-side share-link manager. Used by all six shareable surfaces. The
 // caller owns the URL state and passes async generate / revoke handlers; this
@@ -14,11 +15,10 @@ export default function ShareLinkModal({
   onClose,
 }) {
   const [busy, setBusy] = useState(false);
-  const [copiedFlash, setCopiedFlash] = useState(false);
   const [error, setError] = useState(null);
+  const { showSuccess, showError } = useToast();
   const dialogRef = useRef(null);
   const triggerRef = useRef(null);
-  const flashTimerRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
@@ -56,26 +56,16 @@ export default function ShareLinkModal({
     return () => document.removeEventListener('keydown', handleKey);
   }, [open, busy, onClose]);
 
-  useEffect(() => () => {
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-  }, []);
-
   if (!open) return null;
-
-  function flashCopied() {
-    setCopiedFlash(true);
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-    flashTimerRef.current = setTimeout(() => setCopiedFlash(false), 1500);
-  }
 
   async function handleCopy() {
     if (!url) return;
     setError(null);
     try {
       await navigator.clipboard.writeText(url);
-      flashCopied();
+      showSuccess('Link copied.');
     } catch {
-      setError('Couldn’t copy. Select the URL and copy it manually.');
+      showError("Couldn't copy the link.");
     }
   }
 
@@ -152,11 +142,6 @@ export default function ShareLinkModal({
               <Button variant="secondary" size="md" onClick={handleCopy} disabled={busy}>
                 Copy
               </Button>
-            </div>
-            <div className="h-4 text-right" role="status" aria-live="polite">
-              {copiedFlash && (
-                <span className="text-[11px] text-state-success font-body">Copied!</span>
-              )}
             </div>
             <div className="flex flex-wrap gap-3 pt-1">
               <Button variant="secondary" size="md" onClick={handleGenerate} disabled={busy}>

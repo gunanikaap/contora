@@ -9,6 +9,7 @@ import Spinner from '../components/ui/Spinner.jsx';
 import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import StarRating from '../components/ui/StarRating.jsx';
+import { useToast } from '../components/ui/Toast.jsx';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -212,11 +213,11 @@ export default function YearInReview() {
   const isFuture = yearIsValid && year > currentYear;
 
   const { user, refreshUser } = useAuth();
+  const { showSuccess } = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [copiedFlash, setCopiedFlash] = useState(false);
 
   const yearTokenEntry = (user?.yearShareTokens ?? []).find((e) => e.year === year);
   const yearShareUrl = yearTokenEntry
@@ -235,12 +236,9 @@ export default function YearInReview() {
         title: `My ${year} year in review`,
         url,
       });
-      if (result === 'copied') {
-        setCopiedFlash(true);
-        setTimeout(() => setCopiedFlash(false), 1500);
-      }
+      if (result === 'copied') showSuccess('Link copied.');
     } catch {
-      // fallback flash
+      // ignore
     }
   }
 
@@ -378,11 +376,6 @@ export default function YearInReview() {
             >
               Manage link
             </button>
-            {copiedFlash && (
-              <span className="text-[11px] text-state-success font-body" role="status" aria-live="polite">
-                Copied!
-              </span>
-            )}
           </div>
         )}
       </section>

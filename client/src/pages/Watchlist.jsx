@@ -4,10 +4,14 @@ import { useAuth } from '../hooks/useAuth.js';
 import { worksApi } from '../api/works.js';
 import { moviesApi } from '../api/movies.js';
 import { tvApi } from '../api/tv.js';
+import { shareApi } from '../api/share.js';
+import { shareOrCopy } from '../utils/share.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
+import { useToast } from '../components/ui/Toast.jsx';
+import ShareLinkModal from '../components/ShareLinkModal.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 import { consumeLabel } from '../utils/consumeLabel.js';
@@ -50,9 +54,9 @@ function formatRuntime(min) {
 
 export default function Watchlist() {
   const { user, refreshUser } = useAuth();
+  const { showSuccess } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [copiedFlash, setCopiedFlash] = useState(false);
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('all');
   const [runtimeFilter, setRuntimeFilter] = useState('any');
@@ -85,10 +89,7 @@ export default function Watchlist() {
     }
     try {
       const result = await shareOrCopy({ title: 'My watchlist', url });
-      if (result === 'copied') {
-        setCopiedFlash(true);
-        setTimeout(() => setCopiedFlash(false), 1500);
-      }
+      if (result === 'copied') showSuccess('Link copied.');
     } catch {
       // ignore
     }
@@ -292,11 +293,6 @@ export default function Watchlist() {
               >
                 Manage link
               </button>
-              {copiedFlash && (
-                <span className="text-[11px] text-state-success font-body" role="status" aria-live="polite">
-                  Copied!
-                </span>
-              )}
               <Button
                 variant="primary"
                 size="md"

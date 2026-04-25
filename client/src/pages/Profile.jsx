@@ -12,6 +12,7 @@ import Button from '../components/ui/Button.jsx';
 import Chip from '../components/ui/Chip.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
+import { useToast } from '../components/ui/Toast.jsx';
 import QuoteModal from '../components/QuoteModal.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ShareLinkModal from '../components/ShareLinkModal.jsx';
@@ -134,9 +135,7 @@ function SubscriptionsSection({ user, onUpdated }) {
   const [providers, setProviders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [providersError, setProvidersError] = useState(false);
-  const [savedFlash, setSavedFlash] = useState(false);
-  const [saveError, setSaveError] = useState(false);
-  const flashTimerRef = useRef(null);
+  const { showSuccess, showError } = useToast();
   const region = getStoredRegion();
 
   // Local mirror of user.streamingSubscriptions so toggles feel instant
@@ -150,10 +149,6 @@ function SubscriptionsSection({ user, onUpdated }) {
   useEffect(() => {
     setSelected((user.streamingSubscriptions ?? []).map((s) => s.providerId));
   }, [user.streamingSubscriptions]);
-
-  useEffect(() => () => {
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -177,12 +172,6 @@ function SubscriptionsSection({ user, onUpdated }) {
     };
   }, [region]);
 
-  function flashSaved() {
-    setSavedFlash(true);
-    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-    flashTimerRef.current = setTimeout(() => setSavedFlash(false), 1500);
-  }
-
   async function toggleProvider(provider) {
     const isSubscribed = selected.includes(provider.providerId);
     const next = isSubscribed
@@ -190,17 +179,16 @@ function SubscriptionsSection({ user, onUpdated }) {
       : [...selected, provider.providerId];
     const previous = selected;
     setSelected(next);
-    setSaveError(false);
     const subscriptions = providers
       .filter((p) => next.includes(p.providerId))
       .map((p) => ({ providerId: p.providerId, providerName: p.providerName }));
     try {
       await usersApi.updateSubscriptions(subscriptions);
-      flashSaved();
+      showSuccess('Subscriptions saved.');
       onUpdated();
     } catch {
       setSelected(previous);
-      setSaveError(true);
+      showError("Couldn't save. Try again.");
     }
   }
 
@@ -259,15 +247,6 @@ function SubscriptionsSection({ user, onUpdated }) {
               );
             })}
           </div>
-          <div className="h-4 text-right" role="status" aria-live="polite">
-            {saveError ? (
-              <span className="text-[11px] text-state-danger font-body italic">
-                Couldn&rsquo;t save. Try again.
-              </span>
-            ) : savedFlash ? (
-              <span className="text-[11px] text-state-success font-body">Saved</span>
-            ) : null}
-          </div>
         </>
       )}
     </section>
@@ -276,6 +255,7 @@ function SubscriptionsSection({ user, onUpdated }) {
 
 export default function Profile() {
   const { user, refreshUser } = useAuth();
+  const { showSuccess } = useToast();
   const [quotes, setQuotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -285,7 +265,6 @@ export default function Profile() {
   const [deleteError, setDeleteError] = useState(null);
   const [sharingQuote, setSharingQuote] = useState(null);
   const [profileShareModalOpen, setProfileShareModalOpen] = useState(false);
-  const [profileCopiedFlash, setProfileCopiedFlash] = useState(false);
 
   const sharingQuoteUrl = sharingQuote?.shareToken
     ? `${window.location.origin}/share/quote/${sharingQuote.shareToken}`
@@ -346,10 +325,7 @@ export default function Profile() {
     }
     try {
       const result = await shareOrCopy({ title: 'My CineVerse archive', url });
-      if (result === 'copied') {
-        setProfileCopiedFlash(true);
-        setTimeout(() => setProfileCopiedFlash(false), 1500);
-      }
+      if (result === 'copied') showSuccess('Link copied.');
     } catch {
       // ignore
     }
@@ -489,11 +465,6 @@ export default function Profile() {
             >
               Manage profile link
             </button>
-            {profileCopiedFlash && (
-              <span className="text-state-success" role="status" aria-live="polite">
-                Copied!
-              </span>
-            )}
           </div>
         </div>
       </header>

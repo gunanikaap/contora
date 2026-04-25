@@ -7,6 +7,7 @@ import { shareOrCopy } from '../utils/share.js';
 import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
+import { useToast } from '../components/ui/Toast.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ShareLinkModal from '../components/ShareLinkModal.jsx';
 
@@ -74,6 +75,7 @@ export default function ListDetail() {
   const { listId } = useParams();
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
+  const { showSuccess } = useToast();
   const [list, setList] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorStatus, setErrorStatus] = useState(null);
@@ -85,7 +87,6 @@ export default function ListDetail() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [removingItem, setRemovingItem] = useState(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [copiedFlash, setCopiedFlash] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -168,10 +169,7 @@ export default function ListDetail() {
     }
     try {
       const result = await shareOrCopy({ title: list?.name ?? 'A list', url });
-      if (result === 'copied') {
-        setCopiedFlash(true);
-        setTimeout(() => setCopiedFlash(false), 1500);
-      }
+      if (result === 'copied') showSuccess('Link copied.');
     } catch {
       // ignore
     }
@@ -266,11 +264,6 @@ export default function ListDetail() {
             >
               Manage link
             </button>
-            {copiedFlash && (
-              <span className="text-[11px] text-state-success font-body" role="status" aria-live="polite">
-                Copied!
-              </span>
-            )}
             <Button
               variant="destructive"
               size="md"
