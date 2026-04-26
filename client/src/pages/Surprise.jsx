@@ -7,6 +7,7 @@ import Card from '../components/ui/Card.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import StarRating from '../components/ui/StarRating.jsx';
+import SurpriseCompare from '../components/SurpriseCompare.jsx';
 
 const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
@@ -230,6 +231,15 @@ export default function Surprise() {
 
   const containerCls = 'max-w-[900px] mx-auto px-5 md:px-8 py-10 md:py-14';
 
+  // ─── Screen: side-by-side comparison mode ──────────────────────────────
+  if (screen === 'compare') {
+    return (
+      <div className={containerCls}>
+        <SurpriseCompare onExit={resetToMood} />
+      </div>
+    );
+  }
+
   // ─── Screen 1: mood selection ───────────────────────────────────────────
   if (screen === 'mood') {
     return (
@@ -285,6 +295,17 @@ export default function Surprise() {
             {weatherError}
           </p>
         )}
+
+        <button
+          type="button"
+          onClick={() => setScreen('compare')}
+          className="w-full mt-4 bg-bg-surface border-[0.5px] border-border-subtle rounded-xl px-6 py-5 flex items-center justify-center gap-3 transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted"
+        >
+          <span className="text-2xl leading-none" aria-hidden="true">⚖️</span>
+          <span className="font-display italic text-[16px] text-prose-secondary">
+            Help me decide between options
+          </span>
+        </button>
       </div>
     );
   }

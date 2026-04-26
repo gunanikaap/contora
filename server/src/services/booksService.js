@@ -58,14 +58,14 @@ class BooksService {
     return data;
   }
 
-  async getPopular() {
-    const key = 'popular';
+  async getPopular(maxResults = MAX_RESULTS) {
+    const key = `popular:${maxResults}`;
     const cached = cache.get(key);
     if (cached) return cached;
     const data = await this._get('/volumes', {
       q: 'subject:fantasy',
       orderBy: 'relevance',
-      maxResults: MAX_RESULTS,
+      maxResults,
     });
     if (data?.items?.length > 0) cache.set(key, data, TTL_30_MIN);
     return data;

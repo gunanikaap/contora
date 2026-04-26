@@ -94,11 +94,11 @@ class TmdbService {
     }
   }
 
-  async getTrending() {
-    const key = 'trending:movie';
+  async getTrending(page = 1) {
+    const key = `trending:movie:${page}`;
     const cached = cache.get(key);
     if (cached) return cached;
-    const data = await this._get('/trending/movie/week');
+    const data = await this._get('/trending/movie/week', { page });
     if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
     return data;
   }
@@ -176,14 +176,18 @@ class TmdbService {
     return data;
   }
 
-  async discoverByGenres({ genreIds, page = 1, minVoteCount = 100 }) {
-    // Cache key encodes the exact query shape. Different mood requests with
-    // overlapping genre sets will hit distinct keys, which is correct.
-    const key = `discover:${[...genreIds].sort().join(',')}:${page}:${minVoteCount}`;
+  async discoverByGenres({ genreIds, page = 1, minVoteCount = 100, combine = 'and' }) {
+    // TMDB's with_genres uses ',' as AND (must have all listed genres) and
+    // '|' as OR (must have any). Default 'and' preserves the curated mood-
+    // map behavior; callers passing a wider list (e.g. user-prefs top
+    // genres spanning diverse rating history) should pass combine: 'or'
+    // to avoid the empty intersection.
+    const separator = combine === 'or' ? '|' : ',';
+    const key = `discover:${[...genreIds].sort().join(',')}:${separator}:${page}:${minVoteCount}`;
     const cached = cache.get(key);
     if (cached) return cached;
     const data = await this._get('/discover/movie', {
-      with_genres: genreIds.join(','),
+      with_genres: genreIds.join(separator),
       sort_by: 'popularity.desc',
       'vote_count.gte': minVoteCount,
       page,
@@ -193,11 +197,11 @@ class TmdbService {
   }
 
   // TV methods (Phase 2)
-  async getTrendingTv() {
-    const key = 'trending:tv';
+  async getTrendingTv(page = 1) {
+    const key = `trending:tv:${page}`;
     const cached = cache.get(key);
     if (cached) return cached;
-    const data = await this._get('/trending/tv/week');
+    const data = await this._get('/trending/tv/week', { page });
     if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
     return data;
   }

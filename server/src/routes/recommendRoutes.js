@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { body } from 'express-validator';
+import { body, query } from 'express-validator';
 import { requireAuth } from '../middleware/auth.js';
-import { getMoodRecommendation } from '../controllers/recommendController.js';
+import { getMoodRecommendation, getComparisonPool } from '../controllers/recommendController.js';
 import { VALID_MOODS } from '../config/moodMap.js';
 
 const router = Router();
@@ -13,6 +13,14 @@ router.post(
   body('workType').isIn(['movie', 'tv', 'anime', 'book'])
     .withMessage('workType must be one of: movie, tv, anime, book'),
   getMoodRecommendation
+);
+
+router.get(
+  '/comparison-pool',
+  requireAuth,
+  query('workType').isIn(['movie', 'tv', 'anime', 'book'])
+    .withMessage('workType must be one of: movie, tv, anime, book'),
+  getComparisonPool
 );
 
 export default router;

@@ -77,11 +77,11 @@ class AnimeService {
     return this._enqueue(() => attempt(1));
   }
 
-  async getTrending() {
-    const key = 'trending';
+  async getTrending(page = 1) {
+    const key = `trending:${page}`;
     const cached = cache.get(key);
     if (cached) return cached;
-    const data = await this._get('/seasons/now');
+    const data = await this._get('/seasons/now', { page });
     if (data?.data?.length > 0) cache.set(key, data, TTL_30_MIN);
     return data;
   }
