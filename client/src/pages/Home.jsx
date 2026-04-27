@@ -209,19 +209,21 @@ export default function Home() {
         </p>
       </section>
 
-      {/* Monthly tracker — quiet status row: month label, counts, link with generous gaps */}
+      {/* Monthly tracker — small bordered card centered on the page */}
       {user && currentMonth && (
-        <section className="mb-12 flex flex-wrap items-center gap-x-8 gap-y-2 text-body text-prose-secondary font-body">
-          <span className="font-medium text-prose-primary">{currentMonth.label}</span>
-          <span>
-            {currentMonth.counts?.movie ?? 0} films · {currentMonth.counts?.tv ?? 0} series · {currentMonth.counts?.anime ?? 0} anime · {currentMonth.counts?.book ?? 0} books
-          </span>
-          <Link
-            to="/stats"
-            className="text-lavender hover:text-lavender-hover transition-colors duration-200"
-          >
-            view full tracker →
-          </Link>
+        <section className="mb-12 flex justify-center">
+          <div className="bg-bg-surface border border-border-subtle rounded-xl px-6 py-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-body text-prose-secondary font-body">
+            <span className="font-medium text-prose-primary">{currentMonth.label}</span>
+            <span>
+              {currentMonth.counts?.movie ?? 0} films · {currentMonth.counts?.tv ?? 0} series · {currentMonth.counts?.anime ?? 0} anime · {currentMonth.counts?.book ?? 0} books
+            </span>
+            <Link
+              to="/stats"
+              className="text-lavender hover:text-lavender-hover transition-colors duration-200"
+            >
+              View full tracker →
+            </Link>
+          </div>
         </section>
       )}
 
