@@ -76,14 +76,16 @@ class BooksService {
     return this._get('/volumes', { q: query, maxResults: MAX_RESULTS });
   }
 
-  async getBySubject(subject) {
-    const key = `bySubject:${subject}`;
+  async getBySubject(subject, options = {}) {
+    const { startIndex = 0, maxResults = MAX_RESULTS } = options;
+    const key = `bySubject:${subject}:${startIndex}:${maxResults}`;
     const cached = cache.get(key);
     if (cached) return cached;
     const data = await this._get('/volumes', {
       q: `subject:${subject}`,
       orderBy: 'relevance',
-      maxResults: MAX_RESULTS,
+      startIndex,
+      maxResults,
     });
     if (data?.items?.length > 0) cache.set(key, data, TTL_30_MIN);
     return data;

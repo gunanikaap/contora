@@ -176,6 +176,32 @@ class TmdbService {
     return data;
   }
 
+  async discover({ page = 1, minVoteCount = 100, sortBy = 'popularity.desc' } = {}) {
+    const key = `discover-wide:${page}:${minVoteCount}:${sortBy}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/discover/movie', {
+      page,
+      'vote_count.gte': minVoteCount,
+      sort_by: sortBy,
+    });
+    if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
+  }
+
+  async discoverTv({ page = 1, minVoteCount = 100, sortBy = 'popularity.desc' } = {}) {
+    const key = `discoverTv-wide:${page}:${minVoteCount}:${sortBy}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const data = await this._get('/discover/tv', {
+      page,
+      'vote_count.gte': minVoteCount,
+      sort_by: sortBy,
+    });
+    if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
+  }
+
   async discoverByGenres({ genreIds, page = 1, minVoteCount = 100, combine = 'and' }) {
     // TMDB's with_genres uses ',' as AND (must have all listed genres) and
     // '|' as OR (must have any). Default 'and' preserves the curated mood-

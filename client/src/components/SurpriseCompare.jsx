@@ -6,7 +6,7 @@ import Card from './ui/Card.jsx';
 import ChipType from './ui/ChipType.jsx';
 import Spinner from './ui/Spinner.jsx';
 
-const POOL_SIZE = 8;
+const POOL_SIZE = 16;
 const DRAG_SELECT_THRESHOLD = 100;
 const DRAG_CLICK_THRESHOLD = 5;
 const ROUND_TRANSITION_MS = 600;
@@ -266,7 +266,7 @@ export default function SurpriseCompare({ onExit }) {
             Pick a category to compare
           </h1>
           <p className="font-display italic text-body-l text-prose-secondary max-w-[520px] mx-auto">
-            We&rsquo;ll find eight and you can narrow them down.
+            We&rsquo;ll find sixteen and you can narrow them down.
           </p>
         </section>
 
@@ -313,8 +313,8 @@ export default function SurpriseCompare({ onExit }) {
     );
   }
 
-  // ─── Empty / partial pool — too few candidates to bracket cleanly ──────
-  if (pool.length < POOL_SIZE && !winner) {
+  // ─── Empty pool — backend genuinely returned zero candidates ──────────
+  if (!loading && selectedType && pool.length === 0 && !winner) {
     return (
       <div className="text-center py-20 space-y-6 max-w-[520px] mx-auto">
         <p className="text-prose-secondary font-body italic">
