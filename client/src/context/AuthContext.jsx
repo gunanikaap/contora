@@ -1,5 +1,6 @@
 import { createContext, useCallback, useEffect, useRef, useState } from 'react';
 import { authApi } from '../api/auth.js';
+import { usersApi } from '../api/users.js';
 import { registerSessionHandlers } from '../api/client.js';
 
 const TOKEN_KEY = 'cineverse_token';
@@ -83,6 +84,12 @@ export function AuthProvider({ children }) {
     return data;
   }
 
+  async function updateUser(patch) {
+    const { data } = await usersApi.updateMe(patch);
+    setUser(data.user);
+    return data.user;
+  }
+
   function logout() {
     localStorage.removeItem(TOKEN_KEY);
     setToken(null);
@@ -101,6 +108,7 @@ export function AuthProvider({ children }) {
       register,
       logout,
       refreshUser,
+      updateUser,
       storeToken,
       markSessionExpired,
       clearSessionExpired,

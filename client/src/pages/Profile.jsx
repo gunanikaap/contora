@@ -11,6 +11,7 @@ import Avatar from '../components/ui/Avatar.jsx';
 import Button from '../components/ui/Button.jsx';
 import Chip from '../components/ui/Chip.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
+import Input from '../components/ui/Input.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import QuoteModal from '../components/QuoteModal.jsx';
@@ -254,8 +255,12 @@ function SubscriptionsSection({ user, onUpdated }) {
 }
 
 export default function Profile() {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, updateUser } = useAuth();
   const { showSuccess } = useToast();
+  const [editingUsername, setEditingUsername] = useState(false);
+  const [usernameDraft, setUsernameDraft] = useState('');
+  const [usernameSaving, setUsernameSaving] = useState(false);
+  const [usernameError, setUsernameError] = useState(null);
   const [quotes, setQuotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -330,6 +335,42 @@ export default function Profile() {
       // ignore
     }
   }
+  function startEditUsername() {
+    setUsernameDraft(user?.username ?? '');
+    setUsernameError(null);
+    setEditingUsername(true);
+  }
+
+  function cancelEditUsername() {
+    setUsernameDraft('');
+    setUsernameError(null);
+    setEditingUsername(false);
+  }
+
+  async function saveUsername() {
+    const trimmed = usernameDraft.trim();
+    if (trimmed === user.username) {
+      cancelEditUsername();
+      return;
+    }
+    setUsernameSaving(true);
+    setUsernameError(null);
+    try {
+      await updateUser({ username: trimmed });
+      setEditingUsername(false);
+      setUsernameDraft('');
+      showSuccess('Profile updated.');
+    } catch (err) {
+      const msg =
+        err?.response?.data?.error
+        ?? err?.response?.data?.errors?.[0]?.msg
+        ?? 'Could not save changes.';
+      setUsernameError(msg);
+    } finally {
+      setUsernameSaving(false);
+    }
+  }
+
   // Holds the pending auto-clear for deleteError so a stale timer from a prior
   // failure can't fire and blank out a fresh failure's message.
   const deleteErrorTimerRef = useRef(null);
@@ -411,12 +452,58 @@ export default function Profile() {
           size="lg"
         />
         <div className="flex-1 min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
-              {user.username}
-            </h1>
-            {user.role === 'admin' && <Chip variant="lavender">Admin</Chip>}
-          </div>
+          {editingUsername ? (
+            <div className="space-y-2">
+              {usernameError && (
+                <p className="text-[13px] text-state-danger font-body" role="alert">
+                  {usernameError}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-3">
+                <Input
+                  value={usernameDraft}
+                  onChange={(e) => setUsernameDraft(e.target.value)}
+                  maxLength={24}
+                  className="w-full max-w-[280px]"
+                  aria-label="Username"
+                  disabled={usernameSaving}
+                />
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={saveUsername}
+                  disabled={usernameSaving || usernameDraft.trim().length < 3}
+                >
+                  {usernameSaving ? 'Saving…' : 'Save changes'}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={cancelEditUsername}
+                  disabled={usernameSaving}
+                >
+                  Cancel
+                </Button>
+              </div>
+              <p className="text-[12px] text-prose-tertiary font-body">
+                Letters, numbers, underscores. 3 to 24 characters.
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+                {user.username}
+              </h1>
+              {user.role === 'admin' && <Chip variant="lavender">Admin</Chip>}
+              <button
+                type="button"
+                onClick={startEditUsername}
+                className="text-[13px] text-prose-tertiary hover:text-prose-primary font-body transition-colors duration-200 focus:outline-none focus-visible:underline"
+              >
+                Edit
+              </button>
+            </div>
+          )}
           <p className="text-[13px] text-prose-tertiary tracking-[0.03em] font-body">
             {user.email}
             {memberSince && (

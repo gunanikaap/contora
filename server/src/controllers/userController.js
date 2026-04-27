@@ -1,6 +1,46 @@
+import { validationResult } from 'express-validator';
 import userRepository from '../repositories/userRepository.js';
 
 const MAX_SUBSCRIPTIONS = 20;
+
+// Mirrors authController's safeUser — strips password/internal fields before
+// the user object hits the wire. Kept local rather than imported so a future
+// auth refactor can't accidentally drift the two response shapes apart
+// without us noticing.
+function safeUser(user) {
+  const obj = typeof user.toObject === 'function' ? user.toObject() : { ...user };
+  delete obj.password;
+  return obj;
+}
+
+export async function getMe(req, res) {
+  res.json({ user: safeUser(req.user) });
+}
+
+export async function updateMe(req, res, next) {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+
+    if (req.body.username !== undefined) {
+      const trimmed = String(req.body.username).trim();
+      // Uniqueness check excludes the requesting user so saving an
+      // unchanged username doesn't 409 against itself.
+      const existing = await userRepository.findByUsernameExcluding(trimmed, req.user._id);
+      if (existing) {
+        return res.status(409).json({
+          error: 'That username is already taken. Try another.',
+        });
+      }
+      req.user.username = trimmed;
+    }
+
+    await req.user.save();
+    res.json({ user: safeUser(req.user) });
+  } catch (err) {
+    next(err);
+  }
+}
 
 function sanitiseSubscriptions(input) {
   if (!Array.isArray(input)) return null;

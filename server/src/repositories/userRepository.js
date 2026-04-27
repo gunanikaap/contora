@@ -13,6 +13,12 @@ const userRepository = {
     return User.findOne({ username });
   },
 
+  // Used by PATCH /users/me to validate username uniqueness without
+  // matching the requesting user's own record.
+  findByUsernameExcluding(username, excludeUserId) {
+    return User.findOne({ username, _id: { $ne: excludeUserId } });
+  },
+
   findById(id) {
     return User.findById(id);
   },
