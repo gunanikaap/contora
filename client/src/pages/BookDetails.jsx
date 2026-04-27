@@ -12,6 +12,7 @@ import Spinner from '../components/ui/Spinner.jsx';
 import AddToListMenu from '../components/AddToListMenu.jsx';
 import RatingNoteField from '../components/RatingNoteField.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import ParallelUniverseModal from '../components/ParallelUniverseModal.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import SimilarWorks from '../components/SimilarWorks.jsx';
 import CastAndCrew from '../components/CastAndCrew.jsx';
@@ -31,6 +32,7 @@ export default function BookDetails() {
   const [watchedBusy, setWatchedBusy] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [userLists, setUserLists] = useState([]);
+  const [variantsOpen, setVariantsOpen] = useState(false);
 
   const workStatus = useWorkStatus(volumeId, 'book');
   // Aborts the in-flight load on navigation between works or unmount.
@@ -255,6 +257,9 @@ export default function BookDetails() {
           onChange={(next) => setUserLists(next)}
         />
       )}
+      <Button variant="ghost" size="md" onClick={() => setVariantsOpen(true)}>
+        Imagine variations →
+      </Button>
     </>
   );
 
@@ -299,6 +304,15 @@ export default function BookDetails() {
         onConfirm={doRemoveWatched}
         onCancel={() => setShowRemoveConfirm(false)}
       />
+
+      {variantsOpen && (
+        <ParallelUniverseModal
+          workType="book"
+          workId={String(volumeId)}
+          workTitle={book.title}
+          onClose={() => setVariantsOpen(false)}
+        />
+      )}
     </>
   );
 }

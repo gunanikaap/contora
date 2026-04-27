@@ -1,0 +1,23 @@
+import apiClient from './client.js';
+
+export const variantsApi = {
+  create({ workType, workId, workTitle, prompt, content, isPublic }) {
+    return apiClient.post('/variants', { workType, workId, workTitle, prompt, content, isPublic });
+  },
+
+  listForWork({ workType, workId }, config = {}) {
+    return apiClient.get('/variants', { ...config, params: { workType, workId } });
+  },
+
+  listMine({ page = 1, pageSize = 20 } = {}, config = {}) {
+    return apiClient.get('/variants/mine', { ...config, params: { page, pageSize } });
+  },
+
+  update(id, patch) {
+    return apiClient.patch(`/variants/${id}`, patch);
+  },
+
+  remove(id) {
+    return apiClient.delete(`/variants/${id}`);
+  },
+};

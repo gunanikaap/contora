@@ -24,6 +24,7 @@ import streamingRoutes from './src/routes/streamingRoutes.js';
 import shareRoutes from './src/routes/shareRoutes.js';
 import publicRoutes from './src/routes/publicRoutes.js';
 import listRoutes from './src/routes/listRoutes.js';
+import variantRoutes from './src/routes/variantRoutes.js';
 import passport from './src/config/passport.js';
 import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
 
@@ -63,6 +64,7 @@ app.use('/api/streaming', streamingRoutes);
 app.use('/api/share', shareRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/lists', listRoutes);
+app.use('/api/variants', variantRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

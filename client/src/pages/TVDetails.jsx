@@ -12,6 +12,7 @@ import Spinner from '../components/ui/Spinner.jsx';
 import AddToListMenu from '../components/AddToListMenu.jsx';
 import RatingNoteField from '../components/RatingNoteField.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import ParallelUniverseModal from '../components/ParallelUniverseModal.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import SimilarWorks from '../components/SimilarWorks.jsx';
 import CastAndCrew from '../components/CastAndCrew.jsx';
@@ -33,6 +34,7 @@ export default function TVDetails() {
   const [savedBusy, setSavedBusy] = useState(false);
   const [watchedBusy, setWatchedBusy] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
+  const [variantsOpen, setVariantsOpen] = useState(false);
   const [region, setRegion] = useState(() => localStorage.getItem('cineverse_region') || 'IN');
   const [userLists, setUserLists] = useState([]);
 
@@ -273,6 +275,9 @@ export default function TVDetails() {
           onChange={(next) => setUserLists(next)}
         />
       )}
+      <Button variant="ghost" size="md" onClick={() => setVariantsOpen(true)}>
+        Imagine variations →
+      </Button>
     </>
   );
 
@@ -335,6 +340,15 @@ export default function TVDetails() {
         onConfirm={doRemoveWatched}
         onCancel={() => setShowRemoveConfirm(false)}
       />
+
+      {variantsOpen && (
+        <ParallelUniverseModal
+          workType="tv"
+          workId={String(tvId)}
+          workTitle={tv.name}
+          onClose={() => setVariantsOpen(false)}
+        />
+      )}
     </>
   );
 }
