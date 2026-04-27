@@ -66,9 +66,26 @@ const userSchema = new mongoose.Schema(
       ],
       default: [],
     },
-    watchlistShareToken: { type: String, default: null, unique: true, sparse: true },
-    watchedShareToken:   { type: String, default: null, unique: true, sparse: true },
-    profileShareToken:   { type: String, default: null, unique: true, sparse: true },
+    // No `default: null` here on purpose. MongoDB's sparse index excludes
+    // documents where the field is *absent*, not where it's explicitly null —
+    // and `default: null` would force every insert to write a null, defeating
+    // the sparse semantics and making the second new account collide on the
+    // unique index. With no default, Mongoose simply leaves the field unset
+    // on insert; the field is added only when a token is actually generated.
+    watchlistShareToken: { type: String, unique: true, sparse: true },
+    watchedShareToken:   { type: String, unique: true, sparse: true },
+    profileShareToken:   { type: String, unique: true, sparse: true },
+
+    // Email verification. New local-signup accounts start unverified and
+    // are blocked at login until they click the verification link. Google
+    // OAuth users are auto-verified on first login. Existing accounts
+    // pre-dating this feature are grandfathered to true by an idempotent
+    // boot migration in server.js. Token fields are select:false so they
+    // never appear in the safeUser projection or general queries.
+    emailVerified: { type: Boolean, default: false, index: true },
+    emailVerificationToken: { type: String, default: null, select: false },
+    emailVerificationTokenExpiresAt: { type: Date, default: null, select: false },
+    lastVerificationEmailSentAt: { type: Date, default: null, select: false },
   },
   { timestamps: true }
 );

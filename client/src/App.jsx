@@ -18,6 +18,8 @@ import BooksHome from './pages/BooksHome.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import AuthCallback from './pages/AuthCallback.jsx';
+import VerifyEmailSent from './pages/VerifyEmailSent.jsx';
+import VerifyEmail from './pages/VerifyEmail.jsx';
 import Profile from './pages/Profile.jsx';
 import Watchlist from './pages/Watchlist.jsx';
 import Watched from './pages/Watched.jsx';
@@ -94,6 +96,8 @@ function AppLayout() {
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
+              <Route path="/verify-email-sent" element={<VerifyEmailSent />} />
+              <Route path="/verify-email" element={<VerifyEmail />} />
               <Route
                 path="/profile"
                 element={

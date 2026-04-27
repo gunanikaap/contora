@@ -19,6 +19,8 @@ services:
       dockerfile: Dockerfile
     container_name: cineverse-server
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
       NODE_ENV: ${NODE_ENV}
       SERVER_PORT: ${SERVER_PORT}

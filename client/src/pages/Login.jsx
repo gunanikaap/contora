@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { authApi } from '../api/auth.js';
 import Card from '../components/ui/Card.jsx';
 import Input from '../components/ui/Input.jsx';
 import Button from '../components/ui/Button.jsx';
+
+const RESEND_COOLDOWN_S = 60;
 
 export default function Login() {
   const { login } = useAuth();
@@ -23,6 +25,20 @@ export default function Login() {
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Inline panel state — populated when the server responds 403 with
+  // EMAIL_NOT_VERIFIED. Kept independent of the form so the user can still
+  // try a different account without losing the resend affordance.
+  const [unverifiedEmail, setUnverifiedEmail] = useState(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
+  const [resendConfirmation, setResendConfirmation] = useState('');
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setInterval(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(t);
+  }, [resendCooldown]);
+
   function validate() {
     const e = {};
     if (!form.email) e.email = 'Email is required';
@@ -36,15 +52,36 @@ export default function Login() {
     if (Object.keys(e2).length) { setErrors(e2); return; }
     setErrors({});
     setServerError('');
+    setUnverifiedEmail(null);
+    setResendConfirmation('');
     setSubmitting(true);
     try {
       await login(form);
       navigate(returnTo, { replace: true });
     } catch (err) {
+      if (err.response?.status === 403 && err.response.data?.code === 'EMAIL_NOT_VERIFIED') {
+        setUnverifiedEmail(err.response.data.email);
+        return;
+      }
       setServerError(err.response?.data?.error ?? 'Couldn’t sign you in. Check your details and try again.');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleResendVerification() {
+    if (!unverifiedEmail) return;
+    setResending(true);
+    setResendConfirmation('');
+    try {
+      await authApi.resendVerification(unverifiedEmail);
+    } catch {
+      // Server returns 200 generic for every real outcome; only network
+      // errors land here. Message stays generic regardless.
+    }
+    setResendConfirmation('Sent.');
+    setResendCooldown(RESEND_COOLDOWN_S);
+    setResending(false);
   }
 
   function handleChange(e) {
@@ -126,6 +163,30 @@ export default function Login() {
           </Button>
         </form>
       </Card>
+
+      {unverifiedEmail && (
+        <Card variant="elevated" padding="md" className="mt-4">
+          <p className="text-[14px] text-prose-secondary font-body leading-[1.5] mb-3">
+            This email isn’t verified yet. Check your inbox or send a new link.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleResendVerification}
+              disabled={resendCooldown > 0 || resending}
+            >
+              {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend verification email'}
+            </Button>
+            {resendConfirmation && (
+              <span className="text-[13px] text-prose-tertiary font-body">
+                {resendConfirmation}
+              </span>
+            )}
+          </div>
+        </Card>
+      )}
 
       <p className="text-center text-[14px] text-prose-tertiary font-body mt-6">
         Don't have an account?{' '}

@@ -29,6 +29,7 @@ import adminRoutes from './src/routes/adminRoutes.js';
 import passport from './src/config/passport.js';
 import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
 import Variant from './src/models/Variant.js';
+import User from './src/models/User.js';
 
 const app = express();
 
@@ -103,9 +104,25 @@ async function backfillVariantModerationFields() {
   }
 }
 
+// Grandfather every account created before email verification existed:
+// any User document missing the `emailVerified` field is treated as a
+// trusted pre-existing account and flipped to true. Idempotent — once
+// the field is present (true OR false) the document is skipped, so
+// re-running this on later boots is a no-op for already-migrated users.
+async function backfillEmailVerified() {
+  const result = await User.updateMany(
+    { emailVerified: { $exists: false } },
+    { $set: { emailVerified: true } }
+  );
+  if (result.modifiedCount > 0) {
+    console.log(`[migration] grandfathered ${result.modifiedCount} existing users (emailVerified=true)`);
+  }
+}
+
 connectDB()
   .then(async () => {
     await backfillVariantModerationFields();
+    await backfillEmailVerified();
     app.listen(env.PORT, () => {
       console.log(`Server running on port ${env.PORT} [${env.NODE_ENV}]`);
     });

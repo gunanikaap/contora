@@ -77,10 +77,11 @@ export function AuthProvider({ children }) {
     return data;
   }
 
+  // Email-verification flow: register no longer issues a JWT. The
+  // controller responds with `{message, email}` and the page uses the
+  // returned email to navigate to /verify-email-sent.
   async function register(credentials) {
     const { data } = await authApi.register(credentials);
-    storeToken(data.token);
-    setUser(data.user);
     return data;
   }
 

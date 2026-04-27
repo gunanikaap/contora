@@ -18,4 +18,12 @@ export const authApi = {
   googleLoginUrl() {
     return `${BASE}/auth/google`;
   },
+
+  verifyEmail(token) {
+    return apiClient.get('/auth/verify-email', { params: { token } });
+  },
+
+  resendVerification(email) {
+    return apiClient.post('/auth/resend-verification', { email });
+  },
 };

@@ -31,8 +31,12 @@ export default function Register() {
     setServerError('');
     setSubmitting(true);
     try {
-      await register({ email: form.email, username: form.username, password: form.password });
-      navigate('/');
+      const data = await register({ email: form.email, username: form.username, password: form.password });
+      // Email verification flow: server responded 201 {message, email}, no
+      // JWT. The address goes into route state so the next page can show
+      // it without refetching, and survives a hard refresh via the page's
+      // own redirect-to-login fallback when state is missing.
+      navigate('/verify-email-sent', { state: { email: data.email } });
     } catch (err) {
       const data = err.response?.data;
       setServerError(data?.error ?? data?.errors?.[0]?.msg ?? 'Couldn’t create the account. Please try again.');
@@ -55,7 +59,7 @@ export default function Register() {
           Create your account
         </h1>
         <p className="text-body text-prose-secondary font-body mt-3">
-          Begin your archive of films, TV, anime, and books.
+          Begin collecting the stories that stay with you.
         </p>
       </header>
 

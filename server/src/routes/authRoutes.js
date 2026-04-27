@@ -1,7 +1,14 @@
 import { Router } from 'express';
 import { body } from 'express-validator';
 import passport from 'passport';
-import { register, login, me, googleCallback } from '../controllers/authController.js';
+import {
+  register,
+  login,
+  me,
+  googleCallback,
+  verifyEmail,
+  resendVerification,
+} from '../controllers/authController.js';
 import { validate } from '../middleware/validate.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -27,6 +34,19 @@ router.post(
 );
 
 router.get('/me', requireAuth, me);
+
+// Email verification — both routes are public. /verify-email skips the
+// validator so a missing/blank token returns the same {error:'INVALID'}
+// shape as a stale or unknown one (plan: no leakage between cases).
+router.get('/verify-email', verifyEmail);
+
+router.post(
+  '/resend-verification',
+  validate([
+    body('email').isEmail().withMessage('Valid email is required'),
+  ]),
+  resendVerification
+);
 
 router.get(
   '/google',

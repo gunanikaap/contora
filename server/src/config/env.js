@@ -15,4 +15,5 @@ export const env = {
   GOOGLE_BOOKS_API_KEY: process.env.GOOGLE_BOOKS_API_KEY,
   CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
   FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:5173',
+  RESEND_API_KEY: process.env.RESEND_API_KEY,
 };

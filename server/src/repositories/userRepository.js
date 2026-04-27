@@ -27,6 +27,27 @@ const userRepository = {
     return User.findOne({ googleId });
   },
 
+  // Verification-token lookup. Combines the token match with the
+  // not-expired check so the controller doesn't need a second compare,
+  // and pulls the select:false fields so the controller can clear them
+  // on success.
+  findByVerificationToken(token) {
+    return User.findOne({
+      emailVerificationToken: token,
+      emailVerificationTokenExpiresAt: { $gt: new Date() },
+    }).select(
+      '+emailVerificationToken +emailVerificationTokenExpiresAt +lastVerificationEmailSentAt'
+    );
+  },
+
+  // For /resend-verification: pulls the select:false fields the
+  // controller needs (cooldown check, then token rotation + save).
+  findByEmailWithVerificationFields(email) {
+    return User.findOne({ email }).select(
+      '+emailVerificationToken +emailVerificationTokenExpiresAt +lastVerificationEmailSentAt'
+    );
+  },
+
   create(data) {
     return User.create(data);
   },
@@ -35,8 +56,15 @@ const userRepository = {
     return User.findByIdAndUpdate(userId, { role }, { new: true });
   },
 
+  // Linking Google to an existing local account also flips emailVerified
+  // to true — Google's email is vouched, which clears any pending local
+  // verification on the same address.
   linkGoogleAccount(userId, { googleId, avatar }) {
-    return User.findByIdAndUpdate(userId, { googleId, avatar }, { new: true });
+    return User.findByIdAndUpdate(
+      userId,
+      { googleId, avatar, emailVerified: true },
+      { new: true }
+    );
   },
 
   updateSubscriptions(userId, subscriptions) {
