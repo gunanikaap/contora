@@ -25,8 +25,10 @@ import shareRoutes from './src/routes/shareRoutes.js';
 import publicRoutes from './src/routes/publicRoutes.js';
 import listRoutes from './src/routes/listRoutes.js';
 import variantRoutes from './src/routes/variantRoutes.js';
+import adminRoutes from './src/routes/adminRoutes.js';
 import passport from './src/config/passport.js';
 import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
+import Variant from './src/models/Variant.js';
 
 const app = express();
 
@@ -65,12 +67,45 @@ app.use('/api/share', shareRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/lists', listRoutes);
 app.use('/api/variants', variantRoutes);
+app.use('/api/admin', adminRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
 
+// One-time backfill for the moderation fields added to the Variant schema in
+// the moderation session (reportCount / isHidden / hiddenAt). Mongoose
+// applies schema defaults only at insert time, so any document created before
+// the schema change is missing these keys entirely. The aggregation-pipeline
+// update form ($set + $ifNull, wrapped in an array) preserves any value that
+// already exists and only fills in the absent ones — idempotent on re-run.
+async function backfillVariantModerationFields() {
+  const result = await Variant.updateMany(
+    {
+      $or: [
+        { reportCount: { $exists: false } },
+        { isHidden:    { $exists: false } },
+        { hiddenAt:    { $exists: false } },
+      ],
+    },
+    [
+      {
+        $set: {
+          reportCount: { $ifNull: ['$reportCount', 0] },
+          isHidden:    { $ifNull: ['$isHidden', false] },
+          hiddenAt:    { $ifNull: ['$hiddenAt', null] },
+        },
+      },
+    ],
+    { updatePipeline: true }
+  );
+  if (result.modifiedCount > 0) {
+    console.log(`[migration] backfilled moderation fields on ${result.modifiedCount} variants`);
+  }
+}
+
 connectDB()
-  .then(() => {
+  .then(async () => {
+    await backfillVariantModerationFields();
     app.listen(env.PORT, () => {
       console.log(`Server running on port ${env.PORT} [${env.NODE_ENV}]`);
     });

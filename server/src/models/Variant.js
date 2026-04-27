@@ -18,6 +18,13 @@ const variantSchema = new mongoose.Schema(
     prompt: { type: String, required: true, minlength: 3, maxlength: 200, trim: true },
     content: { type: String, required: true, minlength: 10, maxlength: 1500, trim: true },
     isPublic: { type: Boolean, default: true, index: true },
+    // Moderation. reportCount is bumped atomically on each report; auto-hide
+    // fires when it crosses the threshold. isHidden is the wire-visible flag
+    // that suppresses the variant from the community feed; admin "Restore"
+    // sets it false again without resetting the count (history preserved).
+    reportCount: { type: Number, default: 0 },
+    isHidden: { type: Boolean, default: false, index: true },
+    hiddenAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

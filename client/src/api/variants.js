@@ -27,4 +27,8 @@ export const variantsApi = {
   remove(id) {
     return apiClient.delete(`/variants/${id}`);
   },
+
+  report(id, { reason, note }) {
+    return apiClient.post(`/variants/${id}/report`, { reason, note });
+  },
 };

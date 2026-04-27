@@ -9,6 +9,7 @@ import {
   listCommunity,
   updateVariant,
   deleteVariant,
+  reportVariant,
 } from '../controllers/variantController.js';
 
 const router = Router();
@@ -87,6 +88,19 @@ router.delete(
     param('id').isMongoId().withMessage('Invalid variant id'),
   ]),
   deleteVariant
+);
+
+router.post(
+  '/:id/report',
+  requireAuth,
+  validate([
+    param('id').isMongoId().withMessage('Invalid variant id'),
+    body('reason').isIn(['spam', 'offensive', 'hateful', 'sexual', 'other'])
+      .withMessage('reason must be one of: spam, offensive, hateful, sexual, other'),
+    body('note').optional().isString().trim().isLength({ max: 500 })
+      .withMessage('note must be ≤ 500 characters'),
+  ]),
+  reportVariant
 );
 
 export default router;

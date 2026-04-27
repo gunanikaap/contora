@@ -8,12 +8,16 @@ const variantRepository = {
   },
 
   // Detail-page query: variants for a specific work, the requesting user's
-  // own (any privacy) plus everyone else's public ones, newest first.
+  // own (any privacy, including hidden — owner sees their own with banner)
+  // plus everyone else's public, non-hidden ones, newest first.
   async findForWork(userId, workType, workId, limit = 50) {
     return Variant.find({
       workType,
       workId: String(workId),
-      $or: [{ userId }, { isPublic: true }],
+      $or: [
+        { userId },
+        { isPublic: true, isHidden: { $ne: true } },
+      ],
     })
       .sort({ createdAt: -1 })
       .limit(limit)
@@ -35,10 +39,11 @@ const variantRepository = {
   },
 
   // Community feed: all public variants newest first, optionally filtered to
-  // a single author. Pagination via skip/limit; total via countDocuments —
-  // O(n) per page-load, acceptable at capstone scale.
+  // a single author. Hidden variants (auto-hidden by report threshold or
+  // hidden by admin action) are excluded; their owners still see them in
+  // findByUser with a banner.
   async findCommunity({ authorId, page = 1, pageSize = 20 } = {}) {
-    const filter = { isPublic: true };
+    const filter = { isPublic: true, isHidden: { $ne: true } };
     if (authorId) filter.userId = authorId;
     const skip = (page - 1) * pageSize;
     const [items, total] = await Promise.all([
@@ -50,6 +55,48 @@ const variantRepository = {
       Variant.countDocuments(filter),
     ]);
     return { items, total };
+  },
+
+  // Admin queue. Surfaces anything with at least one report OR currently
+  // hidden. Sort puts hidden first, then most-reported, then newest.
+  async findFlagged({ page = 1, pageSize = 20 } = {}) {
+    const filter = {
+      $or: [{ reportCount: { $gte: 1 } }, { isHidden: true }],
+    };
+    const skip = (page - 1) * pageSize;
+    const [items, total] = await Promise.all([
+      Variant.find(filter)
+        .sort({ isHidden: -1, reportCount: -1, createdAt: -1 })
+        .skip(skip)
+        .limit(pageSize)
+        .populate(POPULATE_AUTHOR),
+      Variant.countDocuments(filter),
+    ]);
+    return { items, total };
+  },
+
+  // Atomic +1 on reportCount; the auto-hide flip is a separate (idempotent)
+  // call by the caller when the new count crosses the threshold. Returns
+  // the post-increment doc so the controller can read the new count.
+  async incrementReportCount(id) {
+    return Variant.findByIdAndUpdate(
+      id,
+      { $inc: { reportCount: 1 } },
+      { new: true }
+    );
+  },
+
+  // Used by the auto-hide trigger and by admin restore. Setting hidden=true
+  // also stamps hiddenAt; setting false clears it.
+  async setHidden(id, hidden) {
+    return Variant.findByIdAndUpdate(
+      id,
+      {
+        isHidden: hidden,
+        hiddenAt: hidden ? new Date() : null,
+      },
+      { new: true }
+    ).populate(POPULATE_AUTHOR);
   },
 
   findById(id) {

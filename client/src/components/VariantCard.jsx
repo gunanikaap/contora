@@ -42,6 +42,7 @@ export default function VariantCard({
   onEdit,
   onTogglePrivacy,
   onDelete,
+  onReport,
 }) {
   const [expanded, setExpanded] = useState(false);
   const lineCount = (variant.content.match(/\n/g)?.length ?? 0) + 1;
@@ -51,6 +52,8 @@ export default function VariantCard({
   const authorUsername = variant.author?.username ?? null;
   const authorHref =
     authorLinkBuilder && authorUsername ? authorLinkBuilder(authorUsername) : null;
+  const showReport = !variant.isMine && Boolean(onReport);
+  const showHiddenBanner = variant.isMine && variant.isHidden;
 
   let attribution;
   if (variant.isMine) {
@@ -76,6 +79,14 @@ export default function VariantCard({
 
   return (
     <li className="bg-bg-elevated border-[0.5px] border-border-subtle rounded-xl p-5 space-y-3">
+      {showHiddenBanner && (
+        <p
+          role="status"
+          className="text-[12px] text-state-warning font-body italic bg-state-warning/10 border-[0.5px] border-state-warning/30 rounded-md px-3 py-2"
+        >
+          This variation has been hidden pending review.
+        </p>
+      )}
       {showWorkLink && (
         <div className="flex items-center gap-3 flex-wrap">
           <ChipType type={workTypeToChip(variant.workType)} />
@@ -132,6 +143,16 @@ export default function VariantCard({
             </>
           )}
         </div>
+        {showReport && (
+          <button
+            type="button"
+            onClick={onReport}
+            disabled={busy}
+            className="text-[12px] text-prose-tertiary hover:text-prose-primary font-body transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Report
+          </button>
+        )}
         {showOwnerActions && (
           <div className="flex items-center gap-3 text-[12px] font-body">
             {onEdit && (

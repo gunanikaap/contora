@@ -6,6 +6,7 @@ import Button from '../components/ui/Button.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ParallelUniverseModal from '../components/ParallelUniverseModal.jsx';
+import ReportVariantDialog from '../components/ReportVariantDialog.jsx';
 import VariantCard from '../components/VariantCard.jsx';
 
 const PAGE_SIZE = 20;
@@ -29,6 +30,7 @@ export default function ParallelUniverse() {
   const [errorMessage, setErrorMessage] = useState(null);
 
   const [editingVariant, setEditingVariant] = useState(null);
+  const [reportingVariantId, setReportingVariantId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
@@ -267,6 +269,11 @@ export default function ParallelUniverse() {
               onEdit={variant.isMine ? () => setEditingVariant(variant) : undefined}
               onTogglePrivacy={variant.isMine ? () => handleTogglePrivacy(variant) : undefined}
               onDelete={variant.isMine ? () => setConfirmDeleteId(variant.id) : undefined}
+              onReport={
+                !variant.isMine && tab === 'community'
+                  ? () => setReportingVariantId(variant.id)
+                  : undefined
+              }
             />
           ))}
         </ul>
@@ -283,6 +290,19 @@ export default function ParallelUniverse() {
             {loadingMore ? 'Loading…' : 'Load more'}
           </Button>
         </div>
+      )}
+
+      {reportingVariantId && (
+        <ReportVariantDialog
+          variantId={reportingVariantId}
+          onClose={() => setReportingVariantId(null)}
+          onReported={({ autoHidden }) => {
+            if (autoHidden) {
+              // Auto-hidden variants disappear from the community feed.
+              setVariants((prev) => prev.filter((v) => v.id !== reportingVariantId));
+            }
+          }}
+        />
       )}
 
       {editingVariant && (
