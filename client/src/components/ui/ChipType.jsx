@@ -2,25 +2,28 @@
 // Specialized chip for the four content types. Inline style is used for
 // the per-type color/background since two of the four tones (anime, book)
 // aren't exposed as Tailwind color tokens.
+//
+// Color values come from utils/typeColors.js — single source of truth shared
+// with WorkCard's per-type border accent. The `type` prop here keeps its
+// chip-specific vocabulary ('film' | 'tv' | 'anime' | 'book') for backward
+// compatibility with the existing call sites that thread workType through
+// `workTypeToChip` first; we map 'film' → 'movie' internally for the lookup.
+
+import { TYPE_COLORS } from '../../utils/typeColors.js';
 
 const TYPE_LABELS = { film: 'FILM', tv: 'TV', anime: 'ANIME', book: 'BOOK' };
-
-const TYPE_STYLES = {
-  film:  { color: '#A98CE6', backgroundColor: 'rgba(169, 140, 230, 0.15)' },
-  tv:    { color: '#6BE6D9', backgroundColor: 'rgba(107, 230, 217, 0.12)' },
-  anime: { color: '#D9A8E6', backgroundColor: 'rgba(217, 168, 230, 0.12)' },
-  book:  { color: '#E6D19A', backgroundColor: 'rgba(230, 209, 154, 0.10)' },
-};
+const CHIP_TO_WORKTYPE = { film: 'movie', tv: 'tv', anime: 'anime', book: 'book' };
 
 export default function ChipType({ type, className = '' }) {
-  const style = TYPE_STYLES[type];
-  if (!style) return null;
+  const label = TYPE_LABELS[type];
+  const colors = TYPE_COLORS[CHIP_TO_WORKTYPE[type]];
+  if (!label || !colors) return null;
   return (
     <span
       className={`inline-flex items-center font-body font-medium uppercase tracking-[0.12em] text-[10px] px-[9px] py-[3px] rounded-full ${className}`.trim()}
-      style={style}
+      style={{ color: colors.pill, backgroundColor: colors.pillBg }}
     >
-      {TYPE_LABELS[type]}
+      {label}
     </span>
   );
 }

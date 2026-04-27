@@ -1,17 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { moviesApi } from '../api/movies.js';
 import { tvApi } from '../api/tv.js';
 import { animeApi } from '../api/anime.js';
 import { booksApi } from '../api/books.js';
 import { statsApi } from '../api/stats.js';
+import { recommendApi } from '../api/recommend.js';
 import { useAuth } from '../hooks/useAuth.js';
-import Button from '../components/ui/Button.jsx';
-import ChipType from '../components/ui/ChipType.jsx';
-import StarRating from '../components/ui/StarRating.jsx';
-
-const MAX_ITEMS = 24;
-const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
+import HorizontalRow from '../components/HorizontalRow.jsx';
 
 function currentMonthKey() {
   const now = new Date();
@@ -20,102 +16,43 @@ function currentMonthKey() {
   return `${year}-${month}`;
 }
 
-const PROVIDER_LABELS = ['movie', 'tv', 'anime', 'book'];
-
 function tagWorkType(list, workType) {
   return list.map((item) => ({ ...item, workType }));
 }
 
-function interleave(lists) {
-  const out = [];
-  const lens = lists.map((l) => l.length);
-  const maxLen = Math.max(0, ...lens);
-  for (let i = 0; i < maxLen; i++) {
-    for (let j = 0; j < lists.length; j++) {
-      if (i < lens[j]) out.push(lists[j][i]);
-    }
-  }
-  return out;
-}
-
-function extractList(result, providerIndex) {
-  if (result.status !== 'fulfilled') return null;
-  const payload = result.value?.data;
-  if (!payload) return [];
-  if (providerIndex === 2) return Array.isArray(payload.data) ? payload.data : [];
-  if (providerIndex === 3) return Array.isArray(payload.items) ? payload.items : [];
-  return Array.isArray(payload.results) ? payload.results : [];
-}
-
-function workTypeToChip(workType) {
-  return workType === 'movie' ? 'film' : workType;
-}
-
-function detailPath(workType, id) {
-  if (workType === 'book') return `/books/${id}`;
-  if (workType === 'anime') return `/anime/${id}`;
-  if (workType === 'tv') return `/tv/${id}`;
-  return `/movies/${id}`;
-}
-
-function TrendingCard({ item }) {
-  const workType = item.workType ?? 'movie';
-  const title = item.title ?? item.name ?? item.title_english ?? '';
-  const dateStr = item.release_date ?? item.first_air_date ?? item.aired?.from;
-  const year = typeof dateStr === 'string' ? dateStr.slice(0, 4) : null;
-  const rawRating = typeof item.vote_average === 'number' ? item.vote_average : null;
-  const ratingLabel = rawRating ? rawRating.toFixed(1) : null;
-  const stars = rawRating ? Math.max(0, Math.min(5, Math.round(rawRating / 2))) : 0;
-  const to = detailPath(workType, item.id);
-  const posterSrc = item.poster_url
-    ?? (item.poster_path ? `${TMDB_IMG_BASE}${item.poster_path}` : null);
-
-  return (
-    <Link
-      to={to}
-      className="group block bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted focus:outline-none focus-visible:-translate-y-[3px] focus-visible:border-lavender"
-    >
-      {posterSrc ? (
-        <img
-          src={posterSrc}
-          alt={title}
-          className="w-full aspect-[2/3] object-cover"
-          loading="lazy"
-        />
-      ) : (
-        <div className="w-full aspect-[2/3] bg-bg-elevated flex items-center justify-center text-prose-muted text-[12px] font-body">
-          No poster
-        </div>
-      )}
-      <div className="p-4 md:p-3 space-y-2">
-        <ChipType type={workTypeToChip(workType)} />
-        <p className="font-display text-[16px] leading-[1.25] text-prose-primary line-clamp-2">
-          {title}
-        </p>
-        <p className="text-[12px] text-prose-tertiary font-body">{year ?? '—'}</p>
-        {ratingLabel && (
-          <div className="flex items-center gap-2 pt-1">
-            <StarRating value={stars} size="sm" readOnly />
-            <span className="text-[12px] text-prose-secondary font-body">{ratingLabel}</span>
-          </div>
-        )}
-      </div>
-    </Link>
-  );
-}
-
 export default function Home() {
   const { user } = useAuth();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [failedProviders, setFailedProviders] = useState([]);
-  const [allFailed, setAllFailed] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(null);
 
+  // Suggested row state. hasSuggested: null=unknown, true=has items, false=cold start.
+  // Render condition is `user && hasSuggested !== false` so the row is visible during
+  // initial unknown (skeleton) and once items arrive, but dismissed entirely on 204.
+  const [suggestedItems, setSuggestedItems] = useState([]);
+  const [suggestedLoading, setSuggestedLoading] = useState(false);
+  const [suggestedError, setSuggestedError] = useState(null);
+  const [hasSuggested, setHasSuggested] = useState(null);
+
+  const [moviesItems, setMoviesItems] = useState([]);
+  const [moviesLoading, setMoviesLoading] = useState(true);
+  const [moviesError, setMoviesError] = useState(null);
+
+  const [tvItems, setTvItems] = useState([]);
+  const [tvLoading, setTvLoading] = useState(true);
+  const [tvError, setTvError] = useState(null);
+
+  const [animeItems, setAnimeItems] = useState([]);
+  const [animeLoading, setAnimeLoading] = useState(true);
+  const [animeError, setAnimeError] = useState(null);
+
+  const [booksItems, setBooksItems] = useState([]);
+  const [booksLoading, setBooksLoading] = useState(true);
+  const [booksError, setBooksError] = useState(null);
+
+  // Monthly tracker — logged-in only.
   useEffect(() => {
     if (!user) {
       setCurrentMonth(null);
-      return;
+      return undefined;
     }
     let cancelled = false;
     statsApi
@@ -136,42 +73,116 @@ export default function Home() {
     };
   }, [user]);
 
-  const fetchAll = useCallback(() => {
-    setLoading(true);
-    setFailedProviders([]);
-    setAllFailed(false);
-    Promise.allSettled([
-      moviesApi.getTrending(),
-      tvApi.getTrending(),
-      animeApi.getTrending(),
-      booksApi.getNewReleases(),
-    ]).then((settled) => {
-      const perProvider = [];
-      const failed = [];
-      settled.forEach((result, i) => {
-        const list = extractList(result, i);
-        if (list === null) {
-          failed.push(PROVIDER_LABELS[i]);
-          console.warn(
-            `[home] provider "${PROVIDER_LABELS[i]}" failed: `
-            + `${result.reason?.message ?? result.reason}`
-          );
-          perProvider.push([]);
+  // Suggested for you — logged-in only. 204 → row dismissed.
+  useEffect(() => {
+    if (!user) {
+      setHasSuggested(null);
+      setSuggestedItems([]);
+      setSuggestedLoading(false);
+      setSuggestedError(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    setSuggestedLoading(true);
+    setSuggestedError(null);
+    recommendApi
+      .getSuggested({ signal: controller.signal })
+      .then((data) => {
+        if (data === null) {
+          setHasSuggested(false);
         } else {
-          perProvider.push(tagWorkType(list, PROVIDER_LABELS[i]));
+          setSuggestedItems(data.items ?? []);
+          setHasSuggested(true);
         }
+        setSuggestedLoading(false);
+      })
+      .catch((err) => {
+        if (err?.name === 'CanceledError') return;
+        console.warn('[home] suggested fetch failed:', err?.message ?? err);
+        setSuggestedError(err?.message ?? 'Failed to load');
+        setSuggestedLoading(false);
       });
-      const mixed = interleave(perProvider).slice(0, MAX_ITEMS);
-      setItems(mixed);
-      setFailedProviders(failed);
-      setAllFailed(failed.length === PROVIDER_LABELS.length);
-      setLoading(false);
-    });
+    return () => controller.abort();
+  }, [user]);
+
+  // Movies trending — TMDB envelope is { results: [...] }.
+  useEffect(() => {
+    const controller = new AbortController();
+    moviesApi
+      .getTrending({ signal: controller.signal })
+      .then((res) => {
+        const list = Array.isArray(res.data?.results) ? res.data.results : [];
+        setMoviesItems(tagWorkType(list, 'movie'));
+        setMoviesLoading(false);
+      })
+      .catch((err) => {
+        if (err?.name === 'CanceledError') return;
+        console.warn('[home] movies trending failed:', err?.message ?? err);
+        setMoviesError(err?.message ?? 'Failed to load');
+        setMoviesLoading(false);
+      });
+    return () => controller.abort();
   }, []);
 
+  // TV trending — TMDB envelope is { results: [...] }.
   useEffect(() => {
-    fetchAll();
-  }, [fetchAll]);
+    const controller = new AbortController();
+    tvApi
+      .getTrending({ signal: controller.signal })
+      .then((res) => {
+        const list = Array.isArray(res.data?.results) ? res.data.results : [];
+        setTvItems(tagWorkType(list, 'tv'));
+        setTvLoading(false);
+      })
+      .catch((err) => {
+        if (err?.name === 'CanceledError') return;
+        console.warn('[home] tv trending failed:', err?.message ?? err);
+        setTvError(err?.message ?? 'Failed to load');
+        setTvLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  // Anime trending — Jikan envelope is { data: [...] }.
+  useEffect(() => {
+    const controller = new AbortController();
+    animeApi
+      .getTrending({ signal: controller.signal })
+      .then((res) => {
+        const list = Array.isArray(res.data?.data) ? res.data.data : [];
+        setAnimeItems(tagWorkType(list, 'anime'));
+        setAnimeLoading(false);
+      })
+      .catch((err) => {
+        if (err?.name === 'CanceledError') return;
+        console.warn('[home] anime trending failed:', err?.message ?? err);
+        setAnimeError(err?.message ?? 'Failed to load');
+        setAnimeLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  // Books "trending" — Google Books has no trending endpoint; we use the existing
+  // newest-fiction surface (getNewReleases) as a proxy, the same source the prior
+  // mixed grid used. Title is "Books trending" for symmetry with the other rows.
+  // Envelope is { items: [...] }.
+  useEffect(() => {
+    const controller = new AbortController();
+    booksApi
+      .getNewReleases({ signal: controller.signal })
+      .then((res) => {
+        const list = Array.isArray(res.data?.items) ? res.data.items : [];
+        setBooksItems(tagWorkType(list, 'book'));
+        setBooksLoading(false);
+      })
+      .catch((err) => {
+        if (err?.name === 'CanceledError') return;
+        console.warn('[home] books new-releases failed:', err?.message ?? err);
+        setBooksError(err?.message ?? 'Failed to load');
+        setBooksLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
 
   return (
     <div className="max-w-[1200px] mx-auto px-5 md:px-8">
@@ -227,49 +238,47 @@ export default function Home() {
         </section>
       )}
 
-      {/* Trending */}
+      {/* Five horizontal rows: Suggested for you (logged-in, conditional) +
+          four per-type trending. Each row owns its own fetch/error state so
+          one provider's failure doesn't affect the others. */}
       <section className="pb-16">
-        <header className="mb-8">
-          {/* NOTE: inline h2 at 26px because DESIGN_SYSTEM.md §3.2 specifies
-              text-h2 = 34px which proved too large during Phase 3 review.
-              Do not alter SectionHeader.jsx; the scale update belongs in a
-              DESIGN_SYSTEM.md amendment after Phase 3 validates. */}
-          <h2 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
-            Trending across CineVerse
-          </h2>
-        </header>
-
-        {loading && (
-          <p className="text-prose-tertiary text-center py-16 font-body italic">
-            Loading…
-          </p>
+        {user && hasSuggested !== false && (
+          <HorizontalRow
+            title="Suggested for you"
+            titleHref={null}
+            items={suggestedItems}
+            loading={suggestedLoading}
+            error={suggestedError}
+          />
         )}
-
-        {!loading && allFailed && (
-          <div className="text-center py-16 space-y-4">
-            <p className="text-state-danger font-body">
-              Could not load trending content right now.
-            </p>
-            <Button onClick={fetchAll} variant="primary" size="md">
-              Retry
-            </Button>
-          </div>
-        )}
-
-        {!loading && !allFailed && (
-          <>
-            {failedProviders.length > 0 && (
-              <p className="text-[12px] text-prose-tertiary mb-4 font-body">
-                Some sources are unavailable right now ({failedProviders.join(', ')}).
-              </p>
-            )}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5">
-              {items.map((item) => (
-                <TrendingCard key={`${item.workType}:${item.id}`} item={item} />
-              ))}
-            </div>
-          </>
-        )}
+        <HorizontalRow
+          title="Movies trending"
+          titleHref="/movies"
+          items={moviesItems}
+          loading={moviesLoading}
+          error={moviesError}
+        />
+        <HorizontalRow
+          title="TV trending"
+          titleHref="/tv"
+          items={tvItems}
+          loading={tvLoading}
+          error={tvError}
+        />
+        <HorizontalRow
+          title="Anime trending"
+          titleHref="/anime"
+          items={animeItems}
+          loading={animeLoading}
+          error={animeError}
+        />
+        <HorizontalRow
+          title="Books trending"
+          titleHref="/books"
+          items={booksItems}
+          loading={booksLoading}
+          error={booksError}
+        />
       </section>
     </div>
   );

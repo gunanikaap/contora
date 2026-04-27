@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { body, query } from 'express-validator';
 import { requireAuth } from '../middleware/auth.js';
 import { getMoodRecommendation, getComparisonPool } from '../controllers/recommendController.js';
+import { getSuggested } from '../controllers/suggestedController.js';
 import { VALID_MOODS } from '../config/moodMap.js';
 
 const router = Router();
@@ -22,5 +23,7 @@ router.get(
     .withMessage('workType must be one of: movie, tv, anime, book'),
   getComparisonPool
 );
+
+router.get('/suggested', requireAuth, getSuggested);
 
 export default router;
