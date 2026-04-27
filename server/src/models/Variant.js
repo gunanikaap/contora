@@ -25,7 +25,10 @@ const variantSchema = new mongoose.Schema(
 // Detail-page query: variants for a specific work, public-or-mine, recent first.
 variantSchema.index({ workType: 1, workId: 1, isPublic: 1, createdAt: -1 });
 
-// "My variants" hub query (session 2 will use this; ship the index now).
+// "My variants" hub query.
 variantSchema.index({ userId: 1, createdAt: -1 });
+
+// Community feed query: all public variants across all users, newest first.
+variantSchema.index({ isPublic: 1, createdAt: -1 });
 
 export default mongoose.model('Variant', variantSchema);

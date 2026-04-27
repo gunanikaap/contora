@@ -13,6 +13,13 @@ export const variantsApi = {
     return apiClient.get('/variants/mine', { ...config, params: { page, pageSize } });
   },
 
+  listCommunity({ page = 1, pageSize = 20, author } = {}, config = {}) {
+    return apiClient.get('/variants/community', {
+      ...config,
+      params: { page, pageSize, ...(author ? { author } : {}) },
+    });
+  },
+
   update(id, patch) {
     return apiClient.patch(`/variants/${id}`, patch);
   },

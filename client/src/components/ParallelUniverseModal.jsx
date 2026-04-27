@@ -6,6 +6,7 @@ import Input from './ui/Input.jsx';
 import Textarea from './ui/Textarea.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import Spinner from './ui/Spinner.jsx';
+import VariantCard from './VariantCard.jsx';
 
 const PROMPT_MIN = 3;
 const PROMPT_MAX = 200;
@@ -19,111 +20,20 @@ const PROMPT_PLACEHOLDERS = [
   'What if this book ended at chapter 5?',
 ];
 
-const CONTENT_LINE_LIMIT = 4;
-
-function formatRelativeDate(dateStr) {
-  if (!dateStr) return null;
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return null;
-  const days = Math.round((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
-  if (days < 1) return 'today';
-  if (days === 1) return 'yesterday';
-  if (days < 7) return `${days} days ago`;
-  if (days < 30) return `${Math.round(days / 7)} weeks ago`;
-  if (days < 365) return `${Math.round(days / 30)} months ago`;
-  return `${Math.round(days / 365)} years ago`;
-}
-
 function pickPlaceholder() {
   return PROMPT_PLACEHOLDERS[Math.floor(Math.random() * PROMPT_PLACEHOLDERS.length)];
 }
 
-function VariantCard({ variant, onEdit, onTogglePrivacy, onDelete, busy }) {
-  const [expanded, setExpanded] = useState(false);
-  const lineCount = (variant.content.match(/\n/g)?.length ?? 0) + 1;
-  const looksLong = variant.content.length > 280 || lineCount > CONTENT_LINE_LIMIT;
-  const showToggle = looksLong;
-  const attribution = variant.isMine
-    ? 'by you'
-    : `by @${variant.author?.username ?? 'someone'}`;
+export default function ParallelUniverseModal({
+  workType,
+  workId,
+  workTitle,
+  initialVariant = null,
+  onSaved = null,
+  onClose,
+}) {
+  const isStandaloneEdit = Boolean(initialVariant);
 
-  return (
-    <li className="bg-bg-elevated border-[0.5px] border-border-subtle rounded-xl p-5 space-y-3">
-      <p className="font-display italic text-[16px] text-prose-primary leading-tight">
-        {variant.prompt}
-      </p>
-      <p
-        className={`text-body text-prose-secondary font-body whitespace-pre-wrap ${
-          expanded || !showToggle ? '' : 'line-clamp-4'
-        }`}
-      >
-        {variant.content}
-      </p>
-      {showToggle && (
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className="text-[12px] text-lavender hover:text-lavender-hover font-body transition-colors duration-200"
-        >
-          {expanded ? 'Show less' : 'Read more'}
-        </button>
-      )}
-      <div className="flex items-center justify-between gap-3 flex-wrap pt-1 border-t-[0.5px] border-border-subtle/60">
-        <div className="flex items-center gap-3 text-[12px] text-prose-tertiary font-body">
-          <span>{attribution}</span>
-          <span aria-hidden="true">·</span>
-          <span
-            className={
-              variant.isPublic
-                ? 'uppercase tracking-[0.1em] text-cyan-accent font-medium'
-                : 'uppercase tracking-[0.1em] text-prose-muted font-medium'
-            }
-          >
-            {variant.isPublic ? 'Public' : 'Private'}
-          </span>
-          {variant.createdAt && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>{formatRelativeDate(variant.createdAt)}</span>
-            </>
-          )}
-        </div>
-        {variant.isMine && (
-          <div className="flex items-center gap-3 text-[12px] font-body">
-            <button
-              type="button"
-              onClick={onEdit}
-              disabled={busy}
-              className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Edit
-            </button>
-            <span aria-hidden="true" className="text-prose-muted">·</span>
-            <button
-              type="button"
-              onClick={onTogglePrivacy}
-              disabled={busy}
-              className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {variant.isPublic ? 'Make private' : 'Make public'}
-            </button>
-            <span aria-hidden="true" className="text-prose-muted">·</span>
-            <button
-              type="button"
-              onClick={onDelete}
-              disabled={busy}
-              className="text-state-danger hover:opacity-80 transition-opacity duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Delete
-            </button>
-          </div>
-        )}
-      </div>
-    </li>
-  );
-}
-
-export default function ParallelUniverseModal({ workType, workId, workTitle, onClose }) {
   const titleId = useId();
   const promptInputId = useId();
   const contentInputId = useId();
@@ -134,22 +44,35 @@ export default function ParallelUniverseModal({ workType, workId, workTitle, onC
   onCloseRef.current = onClose;
   const abortRef = useRef(null);
 
-  const [mode, setMode] = useState('list'); // 'list' | 'write' | 'edit'
-  const [editingId, setEditingId] = useState(null);
+  // Standalone edit (from the hub) skips the list and starts in edit mode
+  // with the form pre-filled. The detail-page flow keeps the original
+  // list -> write/edit -> back-to-list rhythm.
+  const [mode, setMode] = useState(isStandaloneEdit ? 'edit' : 'list');
+  const [editingId, setEditingId] = useState(initialVariant?.id ?? null);
   const [variants, setVariants] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isStandaloneEdit);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
-  const [form, setForm] = useState({ prompt: '', content: '', isPublic: true });
+  const [form, setForm] = useState(
+    initialVariant
+      ? {
+          prompt: initialVariant.prompt,
+          content: initialVariant.content,
+          isPublic: initialVariant.isPublic,
+        }
+      : { prompt: '', content: '', isPublic: true }
+  );
   const [formError, setFormError] = useState(null);
   const promptPlaceholder = useMemo(() => pickPlaceholder(), []);
 
   const { showSuccess, showError } = useToast();
 
-  // Initial fetch + abort on unmount.
+  // Initial fetch + abort on unmount. Skipped in standalone-edit mode —
+  // there's no list to populate.
   useEffect(() => {
+    if (isStandaloneEdit) return undefined;
     const controller = new AbortController();
     abortRef.current = controller;
     setLoading(true);
@@ -168,7 +91,7 @@ export default function ParallelUniverseModal({ workType, workId, workTitle, onC
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [workType, workId]);
+  }, [workType, workId, isStandaloneEdit]);
 
   // Capture trigger element for focus restore when modal closes.
   useEffect(() => {
@@ -245,6 +168,10 @@ export default function ParallelUniverseModal({ workType, workId, workTitle, onC
   }
 
   function cancelForm() {
+    if (isStandaloneEdit) {
+      onCloseRef.current();
+      return;
+    }
     setForm({ prompt: '', content: '', isPublic: true });
     setFormError(null);
     setEditingId(null);
@@ -273,6 +200,12 @@ export default function ParallelUniverseModal({ workType, workId, workTitle, onC
           isPublic: form.isPublic,
         });
         const updated = res.data?.variant;
+        if (isStandaloneEdit) {
+          showSuccess('Changes saved.');
+          onSaved?.(updated);
+          onCloseRef.current();
+          return;
+        }
         setVariants((prev) => prev.map((v) => (v.id === editingId ? updated : v)));
         showSuccess('Changes saved.');
       } else {

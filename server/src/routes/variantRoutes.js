@@ -6,6 +6,7 @@ import {
   createVariant,
   listVariantsForWork,
   listMyVariants,
+  listCommunity,
   updateVariant,
   deleteVariant,
 } from '../controllers/variantController.js';
@@ -49,6 +50,22 @@ router.get(
     query('pageSize').optional().isInt({ min: 1, max: 50 }),
   ]),
   listMyVariants
+);
+
+// Mounted before the parametric /:id routes below so 'community' isn't
+// swallowed as a variant id.
+router.get(
+  '/community',
+  requireAuth,
+  validate([
+    query('page').optional().isInt({ min: 1 }),
+    query('pageSize').optional().isInt({ min: 1, max: 50 }),
+    query('author').optional().isString().trim()
+      .isLength({ min: 3, max: 24 })
+      .matches(/^[a-zA-Z0-9_]+$/)
+      .withMessage('Usernames use letters, numbers, and underscores only.'),
+  ]),
+  listCommunity
 );
 
 router.patch(

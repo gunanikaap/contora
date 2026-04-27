@@ -1,4 +1,6 @@
+import { validationResult } from 'express-validator';
 import variantRepository from '../repositories/variantRepository.js';
+import userRepository from '../repositories/userRepository.js';
 
 // Per-request shape for the wire. `isMine` is computed against the calling
 // user, not stored on the document — hence not part of the model.
@@ -57,12 +59,56 @@ export async function listMyVariants(req, res, next) {
     const { items, total } = await variantRepository.findByUser(req.user._id, { page, pageSize });
     res.json({
       variants: items.map((v) => toWireFormat(v, req.user._id)),
-      pagination: {
-        page,
-        pageSize,
-        total,
-        hasMore: page * pageSize < total,
-      },
+      page,
+      pageSize,
+      total,
+      hasMore: page * pageSize < total,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// Community feed: all public variants newest first, optionally filtered to
+// a single author by username. Username lookup happens in the controller
+// (not the repo) so a missing user can short-circuit to an empty result
+// without a Variants query.
+export async function listCommunity(req, res, next) {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+
+    const page = Number(req.query.page ?? 1);
+    const pageSize = Math.min(Number(req.query.pageSize ?? 20), 50);
+    const author = req.query.author ?? null;
+
+    let authorId = null;
+    if (author) {
+      const user = await userRepository.findByUsername(author);
+      if (!user) {
+        return res.json({
+          variants: [],
+          page,
+          pageSize,
+          total: 0,
+          hasMore: false,
+        });
+      }
+      authorId = user._id;
+    }
+
+    const { items, total } = await variantRepository.findCommunity({
+      authorId,
+      page,
+      pageSize,
+    });
+
+    res.json({
+      variants: items.map((v) => toWireFormat(v, req.user._id)),
+      page,
+      pageSize,
+      total,
+      hasMore: (page - 1) * pageSize + items.length < total,
     });
   } catch (err) {
     next(err);

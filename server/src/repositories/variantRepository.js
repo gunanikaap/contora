@@ -34,6 +34,24 @@ const variantRepository = {
     return { items, total };
   },
 
+  // Community feed: all public variants newest first, optionally filtered to
+  // a single author. Pagination via skip/limit; total via countDocuments —
+  // O(n) per page-load, acceptable at capstone scale.
+  async findCommunity({ authorId, page = 1, pageSize = 20 } = {}) {
+    const filter = { isPublic: true };
+    if (authorId) filter.userId = authorId;
+    const skip = (page - 1) * pageSize;
+    const [items, total] = await Promise.all([
+      Variant.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(pageSize)
+        .populate(POPULATE_AUTHOR),
+      Variant.countDocuments(filter),
+    ]);
+    return { items, total };
+  },
+
   findById(id) {
     return Variant.findById(id).populate(POPULATE_AUTHOR);
   },
