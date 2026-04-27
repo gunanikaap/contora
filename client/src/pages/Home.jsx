@@ -22,13 +22,6 @@ function currentMonthKey() {
 
 const PROVIDER_LABELS = ['movie', 'tv', 'anime', 'book'];
 
-const TRACKER_CELLS = [
-  { key: 'movie', icon: '🎬', label: 'Films' },
-  { key: 'tv',    icon: '📺', label: 'Series' },
-  { key: 'anime', icon: '🎌', label: 'Anime' },
-  { key: 'book',  icon: '📖', label: 'Books' },
-];
-
 function tagWorkType(list, workType) {
   return list.map((item) => ({ ...item, workType }));
 }
@@ -111,46 +104,6 @@ function TrendingCard({ item }) {
   );
 }
 
-function MonthlyTrackerCard({ month }) {
-  return (
-    <div className="bg-bg-surface border-[0.5px] border-border-subtle rounded-2xl p-6">
-      <div className="mb-6">
-        <h3 className="font-display italic text-h4 text-prose-primary">{month.label}</h3>
-        <p className="text-body text-prose-secondary mt-1 font-display italic">
-          An ordinary {month.label.split(' ')[0]}, beautifully spent.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-[2px] bg-border-subtle rounded-lg overflow-hidden">
-        {TRACKER_CELLS.map((cell) => {
-          const count = month.counts?.[cell.key] ?? 0;
-          const numeralColor = count === 0 ? 'text-prose-muted' : 'text-prose-primary';
-          return (
-            <div key={cell.key} className="bg-bg-surface px-3 py-5 text-center">
-              <div className="text-lg mb-1.5 opacity-60" aria-hidden="true">{cell.icon}</div>
-              <div
-                className={`font-display font-light text-[34px] leading-none mb-1.5 ${numeralColor}`}
-              >
-                {count}
-              </div>
-              <div className="text-[12px] md:text-micro text-prose-secondary uppercase tracking-[0.08em] font-body font-medium">
-                {cell.label}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <Link
-        to="/stats"
-        className="text-[14px] text-lavender hover:text-lavender-hover font-body inline-block mt-5 transition-colors duration-200"
-      >
-        → View full tracker
-      </Link>
-    </div>
-  );
-}
-
 export default function Home() {
   const { user } = useAuth();
   const [items, setItems] = useState([]);
@@ -227,35 +180,47 @@ export default function Home() {
         <p className="text-[12px] text-cyan-accent uppercase tracking-[0.2em] font-body font-medium mb-6">
           A library of your own
         </p>
-        <h1 className="font-display font-light text-[36px] md:text-display-l tracking-[-0.01em] text-prose-primary mb-6 leading-[1.05]">
-          Stories collected,{' '}
-          <em className="not-italic font-display italic text-lavender">deliberately remembered.</em>
-        </h1>
+        <div className="flex flex-col items-start gap-3 md:flex-row md:items-center md:gap-6 mb-6">
+          <h1 className="font-display uppercase text-[44px] md:text-display-xl tracking-[-0.01em] text-prose-primary leading-[1.05]">
+            Stories
+          </h1>
+          <div className="flex flex-col items-start gap-2 text-h3 text-lavender font-display italic uppercase">
+            <span className="leading-tight inline-flex items-center gap-2">
+              kept
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                width="0.7em"
+                height="0.7em"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+              </svg>
+            </span>
+            <span className="leading-tight">waiting</span>
+          </div>
+        </div>
         <p className="text-body text-prose-secondary max-w-[560px] font-body">
-          Track what you watch, what you read, and what stays with you. No follower counts, no recommendations — just your record.
+          For the stories you return to, and the ones you haven't met yet.
         </p>
       </section>
 
-      {/* Monthly tracker */}
+      {/* Monthly tracker — quiet status row: month label, counts, link with generous gaps */}
       {user && currentMonth && (
-        <section className="mb-12">
-          <MonthlyTrackerCard month={currentMonth} />
-        </section>
-      )}
-
-      {/* Restrained text link to the streaming-aware watchlist filter.
-          Only renders when the user has declared subscriptions; otherwise
-          the link would lead to an empty-state. Intentionally a single
-          line — no carousel, no card grid; the personal-archive
-          positioning in DESIGN_SYSTEM.md §14 keeps Home from becoming a
-          recommendation surface. */}
-      {user && (user.streamingSubscriptions ?? []).length > 0 && (
-        <section className="mb-12">
+        <section className="mb-12 flex flex-wrap items-center gap-x-8 gap-y-2 text-body text-prose-secondary font-body">
+          <span className="font-medium text-prose-primary">{currentMonth.label}</span>
+          <span>
+            {currentMonth.counts?.movie ?? 0} films · {currentMonth.counts?.tv ?? 0} series · {currentMonth.counts?.anime ?? 0} anime · {currentMonth.counts?.book ?? 0} books
+          </span>
           <Link
-            to="/watchlist?streaming=on"
-            className="text-[14px] text-lavender hover:text-lavender-hover transition-colors duration-200 font-body"
+            to="/stats"
+            className="text-lavender hover:text-lavender-hover transition-colors duration-200"
           >
-            Available on your services →
+            view full tracker →
           </Link>
         </section>
       )}
