@@ -76,7 +76,7 @@ function BrowseDropdown() {
         aria-haspopup="menu"
         className="font-body text-[14px] text-prose-secondary hover:text-prose-primary transition-colors duration-200 flex items-center gap-1"
       >
-        Browse
+        Explore
         <span className={`text-xs transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}>
           ▾
         </span>
@@ -122,12 +122,11 @@ export default function Navbar() {
         <NavLink to="/search" className={navLinkClass}>Search</NavLink>
         {user ? (
           <>
-            <NavLink to="/watchlist" className={navLinkClass}>Watchlist</NavLink>
-            <NavLink to="/watched" className={navLinkClass}>Watched</NavLink>
-            <NavLink to="/lists" className={navLinkClass}>Lists</NavLink>
+            <NavLink to="/watchlist" className={navLinkClass}>Saved for Later</NavLink>
+            <NavLink to="/watched" className={navLinkClass}>Consumed</NavLink>
+            <NavLink to="/lists" className={navLinkClass}>Collections</NavLink>
             <NavLink to="/surprise" className={navLinkClass}>Surprise Me</NavLink>
             <NavLink to="/my-ratings" className={navLinkClass}>My Ratings</NavLink>
-            <NavLink to="/parallel" className={navLinkClass}>Variations</NavLink>
             <NavLink
               to="/profile"
               className={({ isActive }) =>
