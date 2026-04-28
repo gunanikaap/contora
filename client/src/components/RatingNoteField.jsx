@@ -41,7 +41,7 @@ export default function RatingNoteField({ currentNote = '', onSave, disabled = f
         disabled={disabled}
         maxLength={500}
         showCounter
-        placeholder="What did you think?"
+        placeholder="How did you feel after finishing?"
         error={error}
       />
       {/* Fixed-height row prevents layout shift as the Saved flash fades. */}

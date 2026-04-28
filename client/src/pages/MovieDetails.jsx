@@ -255,7 +255,7 @@ export default function MovieDetails() {
         disabled={savedBusy}
         size="md"
       >
-        {workStatus.isSaved ? 'In your watchlist' : 'Add to watchlist'}
+        {workStatus.isSaved ? 'Saved for Later' : 'Save for Later'}
       </Button>
       <Button
         variant={workStatus.isConsumed ? 'secondary' : 'primary'}
@@ -263,7 +263,7 @@ export default function MovieDetails() {
         disabled={watchedBusy}
         size="md"
       >
-        {workStatus.isConsumed ? 'Watched ✓' : 'Mark as watched'}
+        {workStatus.isConsumed ? 'Finished ✓' : 'Mark as Finished'}
       </Button>
       {listSnapshot && (
         <AddToListMenu
@@ -275,7 +275,7 @@ export default function MovieDetails() {
         />
       )}
       <Button variant="ghost" size="md" onClick={() => setVariantsOpen(true)}>
-        Imagine variations →
+        What if…
       </Button>
     </>
   );
@@ -329,7 +329,7 @@ export default function MovieDetails() {
 
       <ConfirmDialog
         open={showRemoveConfirm}
-        title="Remove from Watched?"
+        title="Remove from Finished?"
         message={
           workStatus.rating
             ? `This will also remove your ${workStatus.rating}-star rating for this movie.`

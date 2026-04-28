@@ -238,7 +238,7 @@ export default function BookDetails() {
         disabled={savedBusy}
         size="md"
       >
-        {workStatus.isSaved ? 'On your shelf' : 'Add to shelf'}
+        {workStatus.isSaved ? 'Saved for Later' : 'Save for Later'}
       </Button>
       <Button
         variant={workStatus.isConsumed ? 'secondary' : 'primary'}
@@ -246,7 +246,7 @@ export default function BookDetails() {
         disabled={watchedBusy}
         size="md"
       >
-        {workStatus.isConsumed ? 'Read ✓' : 'Mark as read'}
+        {workStatus.isConsumed ? 'Finished ✓' : 'Mark as Finished'}
       </Button>
       {listSnapshot && (
         <AddToListMenu
@@ -258,7 +258,7 @@ export default function BookDetails() {
         />
       )}
       <Button variant="ghost" size="md" onClick={() => setVariantsOpen(true)}>
-        Imagine variations →
+        What if…
       </Button>
     </>
   );
@@ -294,7 +294,7 @@ export default function BookDetails() {
 
       <ConfirmDialog
         open={showRemoveConfirm}
-        title="Remove from Read?"
+        title="Remove from Finished?"
         message={
           workStatus.rating
             ? `This will also remove your ${workStatus.rating}-star rating for this book.`

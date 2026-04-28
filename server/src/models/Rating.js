@@ -26,7 +26,18 @@ const ratingSchema = new mongoose.Schema(
       releaseDate: String,
       runtime: { type: Number, default: null },
     },
-    shareToken: { type: String, default: null, unique: true, sparse: true },
+    // Drop of `unique: true` (Phase 5+ polish, 2026-04): the previous unique
+    // sparse index combined with `default: null` produced E11000 collisions
+    // because Mongo's sparse-unique still indexes documents that have the
+    // field set to an explicit null. Rating-share is currently a deferred-
+    // polish backend surface (frontend removal in commit 25462f0); token-
+    // collision risk on randomly-generated share strings is vanishingly low
+    // and the public route would resolve either token if it ever happened.
+    // If rating-share is reintroduced, partialFilterExpression is the right
+    // path. The pre-existing `shareToken_1` index must be dropped manually
+    // in dev/prod since Mongoose autoIndex only creates indexes, never
+    // drops them on schema change.
+    shareToken: { type: String, default: null, sparse: true },
   },
   { timestamps: true }
 );

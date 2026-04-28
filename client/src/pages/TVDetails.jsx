@@ -256,7 +256,7 @@ export default function TVDetails() {
         disabled={savedBusy}
         size="md"
       >
-        {workStatus.isSaved ? 'In your watchlist' : 'Add to watchlist'}
+        {workStatus.isSaved ? 'Saved for Later' : 'Save for Later'}
       </Button>
       <Button
         variant={workStatus.isConsumed ? 'secondary' : 'primary'}
@@ -264,7 +264,7 @@ export default function TVDetails() {
         disabled={watchedBusy}
         size="md"
       >
-        {workStatus.isConsumed ? 'Watched ✓' : 'Mark as watched'}
+        {workStatus.isConsumed ? 'Finished ✓' : 'Mark as Finished'}
       </Button>
       {listSnapshot && (
         <AddToListMenu
@@ -276,7 +276,7 @@ export default function TVDetails() {
         />
       )}
       <Button variant="ghost" size="md" onClick={() => setVariantsOpen(true)}>
-        Imagine variations →
+        What if…
       </Button>
     </>
   );
@@ -330,7 +330,7 @@ export default function TVDetails() {
 
       <ConfirmDialog
         open={showRemoveConfirm}
-        title="Remove from Watched?"
+        title="Remove from Finished?"
         message={
           workStatus.rating
             ? `This will also remove your ${workStatus.rating}-star rating for this show.`
