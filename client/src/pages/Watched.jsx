@@ -3,15 +3,13 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { worksApi } from '../api/works.js';
 import { shareApi } from '../api/share.js';
-import { shareOrCopy } from '../utils/share.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
-import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
-import { useToast } from '../components/ui/Toast.jsx';
 import ShareLinkModal from '../components/ShareLinkModal.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
+import WorkCard from '../components/WorkCard.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 
 function entryId(doc) {
@@ -26,10 +24,6 @@ function entryKey(entry) {
   return `${entryWorkType(entry)}:${entryId(entry)}`;
 }
 
-function workTypeToChip(wt) {
-  return wt === 'movie' ? 'film' : wt;
-}
-
 function detailsPath(entry) {
   const id = entryId(entry);
   const wt = entryWorkType(entry);
@@ -39,17 +33,8 @@ function detailsPath(entry) {
   return `/movies/${id}`;
 }
 
-function formatRuntime(min) {
-  if (!min || min <= 0) return null;
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
-}
-
 export default function Watched() {
   const { user, refreshUser } = useAuth();
-  const { showSuccess } = useToast();
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('all');
   const [ratingsMap, setRatingsMap] = useState({});
@@ -61,21 +46,6 @@ export default function Watched() {
   const watchedShareUrl = user?.watchedShareToken
     ? `${window.location.origin}/share/watched/${user.watchedShareToken}`
     : null;
-
-  async function handleShareClick() {
-    let url = watchedShareUrl;
-    if (!url) {
-      const res = await shareApi.generateWatched();
-      url = res.data.url;
-      await refreshUser();
-    }
-    try {
-      const result = await shareOrCopy({ title: 'My watched list', url });
-      if (result === 'copied') showSuccess('Link copied.');
-    } catch {
-      // ignore
-    }
-  }
 
   async function handleGenerateWatchedShare() {
     await shareApi.generateWatched();
@@ -144,28 +114,25 @@ export default function Watched() {
         <div className="flex flex-wrap items-baseline justify-between gap-4">
           <div>
           <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
-            Watched
+            Consumed
           </h1>
           {!loading && !error && (
             <p className="text-[13px] text-prose-tertiary tracking-[0.03em] font-body mt-1">
               {entries.length === 0
-                ? 'A record of what you\'ve seen and read.'
-                : `${entries.length} ${entries.length === 1 ? 'work' : 'works'} in your record.`}
+                ? 'A record of stories you\'ve finished.'
+                : `${entries.length} ${entries.length === 1 ? 'story' : 'stories'} in your record.`}
             </p>
           )}
           </div>
           {!loading && !error && entries.length > 0 && (
             <div className="flex items-center gap-3 flex-wrap">
-              <Button variant="secondary" size="md" onClick={handleShareClick}>
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => setShareModalOpen(true)}
+              >
                 Share watched list
               </Button>
-              <button
-                type="button"
-                onClick={() => setShareModalOpen(true)}
-                className="text-[13px] text-prose-tertiary hover:text-prose-primary font-body transition-colors duration-200 focus:outline-none focus-visible:underline"
-              >
-                Manage link
-              </button>
             </div>
           )}
         </div>
@@ -204,98 +171,75 @@ export default function Watched() {
       {!loading && !error && entries.length === 0 && (
         <div className="text-center py-24 space-y-4">
           <p className="text-prose-secondary font-body italic">
-            You haven't marked anything as watched yet.
+            Nothing consumed yet.
           </p>
           <Link
             to="/"
             className="text-lavender hover:text-lavender-hover font-body transition-colors duration-200 text-[14px]"
           >
-            Browse what's on →
+            Explore stories →
           </Link>
         </div>
       )}
 
       {!loading && !error && entries.length > 0 && visible.length === 0 && (
         <p className="text-prose-tertiary font-body italic text-center py-16">
-          No watched {filter === 'book' ? 'books' : filter === 'anime' ? 'anime' : filter === 'tv' ? 'TV shows' : 'movies'} yet.
+          No {filter === 'book' ? 'books' : filter === 'anime' ? 'anime' : filter === 'tv' ? 'series' : 'films'} consumed yet.
         </p>
       )}
 
       {!loading && !error && visible.length > 0 && (
-        <ul className="space-y-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 md:gap-6">
           {visible.map((entry) => {
             const wt = entryWorkType(entry);
             const rating = ratingsMap[entryKey(entry)];
-            const posterSrc = resolvePosterSrc(entry.movieSnapshot?.posterPath);
-            const title = entry.movieSnapshot?.title ?? 'Unknown';
-            const releaseYear = entry.movieSnapshot?.releaseDate?.slice(0, 4) ?? null;
-            const runtime = formatRuntime(entry.movieSnapshot?.runtime);
+            // Adapter for WorkCard. vote_average: null hides WorkCard's
+            // internal star row so the user's personal rating below is the
+            // only stars visible in the cell.
+            const cardItem = {
+              id: entryId(entry),
+              workType: wt,
+              title: entry.movieSnapshot?.title ?? '',
+              poster_url: resolvePosterSrc(entry.movieSnapshot?.posterPath),
+              release_date: entry.movieSnapshot?.releaseDate ?? null,
+              vote_average: null,
+            };
             return (
-              <li
-                key={entry._id}
-                className="bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-4 md:p-5 transition-colors duration-300 ease-gentle hover:border-border-muted focus-within:border-border-muted"
-              >
-                <div className="flex gap-4 md:gap-5">
-                  <Link to={detailsPath(entry)} className="shrink-0 group">
-                    {posterSrc ? (
-                      <img
-                        src={posterSrc}
-                        alt={title}
-                        className="w-16 md:w-20 aspect-[2/3] object-cover rounded-md border-[0.5px] border-border-subtle group-hover:border-border-muted transition-colors duration-200"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="w-16 md:w-20 aspect-[2/3] bg-bg-elevated rounded-md flex items-center justify-center text-prose-muted text-[10px] font-body">
-                        No poster
-                      </div>
-                    )}
-                  </Link>
-                  <div className="flex-1 min-w-0 flex flex-col gap-2">
-                    <ChipType type={workTypeToChip(wt)} />
-                    <Link
-                      to={detailsPath(entry)}
-                      className="font-display text-[18px] md:text-[20px] leading-[1.25] text-prose-primary line-clamp-2 hover:text-lavender transition-colors duration-200"
-                    >
-                      {title}
-                    </Link>
-                    {(releaseYear || runtime) && (
-                      <p className="text-[12px] text-prose-tertiary font-body">
-                        {[releaseYear, runtime].filter(Boolean).join(' · ')}
-                      </p>
-                    )}
-                    {rating ? (
-                      <StarRating value={rating} readOnly size="sm" />
-                    ) : (
-                      <p className="text-[12px] text-prose-muted italic font-body">Not rated</p>
-                    )}
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <Button
-                        as={Link}
-                        to={detailsPath(entry)}
-                        variant="secondary"
-                        size="sm"
-                      >
-                        Edit rating
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => requestRemove(entry)}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                  </div>
+              <div key={entryKey(entry)} className="flex flex-col gap-3">
+                <WorkCard item={cardItem} workType={wt} />
+                {rating ? (
+                  <StarRating value={rating} readOnly size="sm" />
+                ) : (
+                  <p className="text-[12px] text-prose-muted italic font-body">Not rated</p>
+                )}
+                <div className="flex flex-col gap-2">
+                  <Button
+                    as={Link}
+                    to={detailsPath(entry)}
+                    variant="primary"
+                    size="sm"
+                    className="w-full"
+                  >
+                    Edit rating
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => requestRemove(entry)}
+                  >
+                    Remove
+                  </Button>
                 </div>
-              </li>
+              </div>
             );
           })}
-        </ul>
+        </div>
       )}
 
       <ConfirmDialog
         open={confirmState !== null}
-        title="Remove from Watched?"
+        title="Remove from Consumed?"
         message={confirmState?.message}
         confirmLabel="Remove"
         onConfirm={doRemove}

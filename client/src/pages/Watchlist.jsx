@@ -1,18 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { worksApi } from '../api/works.js';
-import { moviesApi } from '../api/movies.js';
-import { tvApi } from '../api/tv.js';
 import { shareApi } from '../api/share.js';
-import { shareOrCopy } from '../utils/share.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
-import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
-import { useToast } from '../components/ui/Toast.jsx';
 import ShareLinkModal from '../components/ShareLinkModal.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
+import WorkCard from '../components/WorkCard.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 import { consumeLabel } from '../utils/consumeLabel.js';
 import { RUNTIME_BUCKETS } from '../utils/runtime.js';
@@ -31,10 +27,6 @@ function entryKey(entry) {
   return `${entryWorkType(entry)}:${entryId(entry)}`;
 }
 
-function workTypeToChip(wt) {
-  return wt === 'movie' ? 'film' : wt;
-}
-
 function detailsPath(entry) {
   const id = entryId(entry);
   const wt = entryWorkType(entry);
@@ -44,27 +36,40 @@ function detailsPath(entry) {
   return `/movies/${id}`;
 }
 
-function formatRuntime(min) {
-  if (!min || min <= 0) return null;
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+// Inline Lucide Wand2 icon. Path data lifted from lucide-icons (MIT-
+// licensed). Drawn at the inherited currentColor; size is em-based so the
+// icon scales with the surrounding button text. No new dependency added.
+function Wand2Icon({ size = 18 }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z" />
+      <path d="m14 7 3 3" />
+      <path d="M5 6v4" />
+      <path d="M19 14v4" />
+      <path d="M10 2v2" />
+      <path d="M7 8H3" />
+      <path d="M21 16h-4" />
+      <path d="M11 3H9" />
+    </svg>
+  );
 }
 
 export default function Watchlist() {
   const { user, refreshUser } = useAuth();
-  const { showSuccess } = useToast();
-  const [searchParams, setSearchParams] = useSearchParams();
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('all');
   const [runtimeFilter, setRuntimeFilter] = useState('any');
-  const [streamingFilterOn, setStreamingFilterOn] = useState(
-    () => searchParams.get('streaming') === 'on'
-  );
-  const [providersByKey, setProvidersByKey] = useState({});
-  const [loadingProviders, setLoadingProviders] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [busyKeys, setBusyKeys] = useState(new Set());
@@ -72,28 +77,10 @@ export default function Watchlist() {
   const [promptRating, setPromptRating] = useState(null);
   const [modalBusy, setModalBusy] = useState(false);
   const navigate = useNavigate();
-  const userSubs = user?.streamingSubscriptions ?? [];
-  const userSubIds = userSubs.map((s) => s.providerId);
-  const region = localStorage.getItem('cineverse_region') || 'US';
 
   const watchlistShareUrl = user?.watchlistShareToken
     ? `${window.location.origin}/share/watchlist/${user.watchlistShareToken}`
     : null;
-
-  async function handleShareClick() {
-    let url = watchlistShareUrl;
-    if (!url) {
-      const res = await shareApi.generateWatchlist();
-      url = res.data.url;
-      await refreshUser();
-    }
-    try {
-      const result = await shareOrCopy({ title: 'My watchlist', url });
-      if (result === 'copied') showSuccess('Link copied.');
-    } catch {
-      // ignore
-    }
-  }
 
   async function handleGenerateWatchlistShare() {
     await shareApi.generateWatchlist();
@@ -118,73 +105,6 @@ export default function Watchlist() {
   useEffect(() => {
     load();
   }, [load]);
-
-  // When the streaming filter is on, fetch watch-providers for every movie/TV
-  // entry not already in our local providersByKey map. Anime + book entries
-  // are skipped (no streaming taxonomy applies). The server caches per-item
-  // providers for 60 minutes, so subsequent filter activations are instant.
-  useEffect(() => {
-    if (!streamingFilterOn) return;
-    if (entries.length === 0) return;
-    const movieTvKeys = entries
-      .filter((e) => {
-        const wt = entryWorkType(e);
-        return wt === 'movie' || wt === 'tv';
-      })
-      .map(entryKey);
-    const missing = movieTvKeys.filter((k) => !(k in providersByKey));
-    if (missing.length === 0) return;
-    let cancelled = false;
-    setLoadingProviders(true);
-    Promise.all(
-      missing.map(async (key) => {
-        const [wt, id] = key.split(':');
-        const api = wt === 'tv' ? tvApi : moviesApi;
-        try {
-          const res = await api.getProviders(id);
-          return [key, res.data?.results ?? {}];
-        } catch {
-          return [key, null];
-        }
-      })
-    ).then((results) => {
-      if (cancelled) return;
-      setProvidersByKey((prev) => {
-        const next = { ...prev };
-        for (const [key, providers] of results) next[key] = providers;
-        return next;
-      });
-      setLoadingProviders(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-    // providersByKey is intentionally NOT a dep — it's the fanout target.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [streamingFilterOn, entries]);
-
-  function toggleStreamingFilter() {
-    const next = !streamingFilterOn;
-    setStreamingFilterOn(next);
-    // Sync URL so a refresh keeps the filter on, and so the Home link's
-    // ?streaming=on entry parameter survives the page-load loop.
-    if (next) {
-      setSearchParams({ streaming: 'on' }, { replace: true });
-    } else {
-      const updated = new URLSearchParams(searchParams);
-      updated.delete('streaming');
-      setSearchParams(updated, { replace: true });
-    }
-  }
-
-  function entryIsOnUserServices(entry) {
-    const wt = entryWorkType(entry);
-    if (wt !== 'movie' && wt !== 'tv') return false;
-    const providers = providersByKey[entryKey(entry)];
-    if (!providers) return false;
-    const flatrate = providers[region]?.flatrate ?? [];
-    return flatrate.some((p) => userSubIds.includes(p.provider_id));
-  }
 
   function openPrompt(entry) {
     setPromptEntry(entry);
@@ -242,11 +162,7 @@ export default function Watchlist() {
     activeBucket.test(e.movieSnapshot?.runtime ?? null)
   );
 
-  const visibleByStreaming = streamingFilterOn
-    ? visibleByRuntime.filter(entryIsOnUserServices)
-    : visibleByRuntime;
-
-  const pickable = visibleByStreaming.filter((e) => VALID_WORK_TYPES.includes(entryWorkType(e)));
+  const pickable = visibleByRuntime.filter((e) => VALID_WORK_TYPES.includes(entryWorkType(e)));
 
   function handleSurprise() {
     if (pickable.length === 0) return;
@@ -271,28 +187,25 @@ export default function Watchlist() {
         <div className="flex flex-wrap items-baseline justify-between gap-4">
           <div>
             <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
-              Your watchlist
+              Saved for Later
             </h1>
             {!loading && !error && (
               <p className="text-[13px] text-prose-tertiary tracking-[0.03em] font-body mt-1">
                 {entries.length === 0
-                  ? 'Saved for later, whenever you like.'
-                  : `${entries.length} ${entries.length === 1 ? 'work' : 'works'} saved for later.`}
+                  ? 'Nothing kept yet.'
+                  : `${entries.length} ${entries.length === 1 ? 'story' : 'stories'}, kept for another time.`}
               </p>
             )}
           </div>
           {!loading && !error && entries.length > 0 && (
             <div className="flex items-center gap-3 flex-wrap">
-              <Button variant="secondary" size="md" onClick={handleShareClick}>
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => setShareModalOpen(true)}
+              >
                 Share watchlist
               </Button>
-              <button
-                type="button"
-                onClick={() => setShareModalOpen(true)}
-                className="text-[13px] text-prose-tertiary hover:text-prose-primary font-body transition-colors duration-200 focus:outline-none focus-visible:underline"
-              >
-                Manage link
-              </button>
               <Button
                 variant="primary"
                 size="md"
@@ -300,7 +213,10 @@ export default function Watchlist() {
                 disabled={pickable.length === 0}
                 title={surpriseTitle}
               >
-                🎲 Surprise me
+                <span className="inline-flex items-center gap-2">
+                  <Wand2Icon size={18} />
+                  Pick One
+                </span>
               </Button>
             </div>
           )}
@@ -333,37 +249,6 @@ export default function Watchlist() {
                 Movie = film length · TV/Anime = one episode · Book = reading time
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <button
-                type="button"
-                onClick={toggleStreamingFilter}
-                aria-pressed={streamingFilterOn}
-                className={`text-[11px] font-body font-medium uppercase tracking-[0.1em] px-3 py-[6px] rounded-full transition-colors duration-200 ease-gentle focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavender ${
-                  streamingFilterOn
-                    ? 'bg-lavender/15 text-lavender'
-                    : 'text-prose-tertiary hover:text-prose-primary'
-                }`}
-              >
-                On your services
-              </button>
-              {streamingFilterOn && userSubs.length === 0 && (
-                <span className="text-[11px] text-prose-muted font-body">
-                  Add a service or two on{' '}
-                  <Link
-                    to="/profile"
-                    className="text-lavender hover:text-lavender-hover transition-colors duration-200"
-                  >
-                    your profile
-                  </Link>{' '}
-                  and the watchlist will know what to highlight.
-                </span>
-              )}
-              {streamingFilterOn && userSubs.length > 0 && loadingProviders && (
-                <span className="text-[11px] text-prose-muted font-body italic">
-                  Reading providers&hellip;
-                </span>
-              )}
-            </div>
           </div>
         )}
       </header>
@@ -388,103 +273,76 @@ export default function Watchlist() {
       {!loading && !error && entries.length === 0 && (
         <div className="text-center py-24 space-y-4">
           <p className="text-prose-secondary font-body italic">
-            Your watchlist is empty.
+            Nothing kept yet. Pick something worth coming back to.
           </p>
           <Link
             to="/"
             className="text-lavender hover:text-lavender-hover font-body transition-colors duration-200 text-[14px]"
           >
-            Browse what's on →
+            Explore stories →
           </Link>
         </div>
       )}
 
       {!loading && !error && entries.length > 0 && visible.length === 0 && (
         <p className="text-prose-tertiary font-body italic text-center py-16">
-          No {filter === 'book' ? 'books' : filter === 'anime' ? 'anime' : filter === 'tv' ? 'TV shows' : 'movies'} in your watchlist.
+          No {filter === 'book' ? 'books' : filter === 'anime' ? 'anime' : filter === 'tv' ? 'series' : 'films'} kept yet.
         </p>
       )}
 
       {!loading && !error && visible.length > 0 && visibleByRuntime.length === 0 && (
         <p className="text-prose-tertiary font-body italic text-center py-16">
-          No items match the selected runtime.
+          Nothing fits that length.
         </p>
       )}
 
-      {!loading && !error && visibleByRuntime.length > 0 && visibleByStreaming.length === 0 &&
-        streamingFilterOn && userSubs.length > 0 && !loadingProviders && (
-          <p className="text-prose-tertiary font-body italic text-center py-16">
-            Nothing on your watchlist is on those services right now.
-          </p>
-        )}
-
-      {!loading && !error && visibleByStreaming.length > 0 && (
-        <ul className="space-y-3">
-          {visibleByStreaming.map((entry) => {
+      {!loading && !error && visibleByRuntime.length > 0 && (
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 md:gap-6">
+          {visibleByRuntime.map((entry) => {
             const wt = entryWorkType(entry);
             const key = entryKey(entry);
             const busy = busyKeys.has(key);
-            const posterSrc = resolvePosterSrc(entry.movieSnapshot?.posterPath);
-            const title = entry.movieSnapshot?.title ?? 'Unknown';
-            const releaseYear = entry.movieSnapshot?.releaseDate?.slice(0, 4) ?? null;
-            const runtime = formatRuntime(entry.movieSnapshot?.runtime);
+            // Adapter: reshape the watchlist entry's snake_case-ish snapshot
+            // into WorkCard's flat `item` shape. resolvePosterSrc keeps
+            // provider-specific URL handling (TMDB w500 vs Google Books vs
+            // MAL) inside one place. vote_average is null because the
+            // snapshot doesn't carry rating data — WorkCard hides the star
+            // row when rating is null.
+            const cardItem = {
+              id: entryId(entry),
+              workType: wt,
+              title: entry.movieSnapshot?.title ?? '',
+              poster_url: resolvePosterSrc(entry.movieSnapshot?.posterPath),
+              release_date: entry.movieSnapshot?.releaseDate ?? null,
+              vote_average: null,
+            };
             return (
-              <li
-                key={entry._id}
-                className="bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-4 md:p-5 transition-colors duration-300 ease-gentle hover:border-border-muted focus-within:border-border-muted"
-              >
-                <div className="flex gap-4 md:gap-5">
-                  <Link to={detailsPath(entry)} className="shrink-0 group">
-                    {posterSrc ? (
-                      <img
-                        src={posterSrc}
-                        alt={title}
-                        className="w-16 md:w-20 aspect-[2/3] object-cover rounded-md border-[0.5px] border-border-subtle group-hover:border-border-muted transition-colors duration-200"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="w-16 md:w-20 aspect-[2/3] bg-bg-elevated rounded-md flex items-center justify-center text-prose-muted text-[10px] font-body">
-                        No poster
-                      </div>
-                    )}
-                  </Link>
-                  <div className="flex-1 min-w-0 flex flex-col gap-2">
-                    <ChipType type={workTypeToChip(wt)} />
-                    <Link
-                      to={detailsPath(entry)}
-                      className="font-display text-[18px] md:text-[20px] leading-[1.25] text-prose-primary line-clamp-2 hover:text-lavender transition-colors duration-200"
-                    >
-                      {title}
-                    </Link>
-                    {(releaseYear || runtime) && (
-                      <p className="text-[12px] text-prose-tertiary font-body">
-                        {[releaseYear, runtime].filter(Boolean).join(' · ')}
-                      </p>
-                    )}
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => openPrompt(entry)}
-                        disabled={busy}
-                      >
-                        {consumeLabel(wt).addLabel}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleRemove(entry)}
-                        disabled={busy}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                  </div>
+              <div key={key} className="flex flex-col gap-3">
+                <WorkCard item={cardItem} workType={wt} />
+                <div className="flex flex-col gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => openPrompt(entry)}
+                    disabled={busy}
+                    className="w-full"
+                  >
+                    {consumeLabel(wt).addLabel}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleRemove(entry)}
+                    disabled={busy}
+                    className="w-full"
+                  >
+                    Remove
+                  </Button>
                 </div>
-              </li>
+              </div>
             );
           })}
-        </ul>
+        </div>
       )}
 
       <ShareLinkModal
@@ -497,7 +355,7 @@ export default function Watchlist() {
         onClose={() => setShareModalOpen(false)}
       />
 
-      {/* Mark as watched modal — design-system §7.7 */}
+      {/* Mark as Finished modal — design-system §7.7 */}
       {promptEntry && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[10px]"
