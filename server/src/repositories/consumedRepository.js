@@ -18,6 +18,10 @@ const consumedRepository = {
     return Consumed.find(query).sort({ createdAt: -1 });
   },
 
+  countByUser(userId) {
+    return Consumed.countDocuments({ userId });
+  },
+
   async exists(userId, workType, workId) {
     const doc = await Consumed.findOne({ userId, workType, workId }).lean();
     return doc !== null;

@@ -18,6 +18,10 @@ const savedForLaterRepository = {
     return SavedForLater.find(query).sort({ createdAt: -1 });
   },
 
+  countByUser(userId) {
+    return SavedForLater.countDocuments({ userId });
+  },
+
   async exists(userId, workType, workId) {
     const doc = await SavedForLater.findOne({ userId, workType, workId }).lean();
     return doc !== null;

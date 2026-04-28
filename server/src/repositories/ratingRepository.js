@@ -39,6 +39,10 @@ const ratingRepository = {
     return Rating.find({ userId }).sort({ createdAt: -1 });
   },
 
+  countByUser(userId) {
+    return Rating.countDocuments({ userId });
+  },
+
   findByMovie(movieId) {
     return Rating.find({ workType: 'movie', movieId: Number(movieId) }).sort({ createdAt: -1 });
   },
