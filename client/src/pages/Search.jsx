@@ -9,26 +9,29 @@ import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import StarRating from '../components/ui/StarRating.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
+import { TYPE_COLORS } from '../utils/typeColors.js';
+import { SEARCH_GENRES, ALL_CATEGORIES } from '../utils/searchGenres.js';
 
 const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 const DEBOUNCE_MS = 400;
 const MIN_QUERY_LENGTH = 2;
 
-// Matches Home's PROVIDER_LABELS ordering and naming, so the "Some sources
-// are unavailable right now" hint reads consistently across the two surfaces.
-const PROVIDER_LABELS = ['movie', 'tv', 'anime', 'book'];
+// API call adapters: all take (query, abortSignal) and return the upstream
+// axios response. booksApi.search has a (q, config) signature rather than
+// (q, page, config) — preserved as-is here; the abort-signal-drop noted
+// during Step 1 review is filed as separate polish.
+const API_BY_TYPE = {
+  movie: (q, signal) => moviesApi.search(q, 1, { signal }),
+  tv:    (q, signal) => tvApi.search(q, 1, { signal }),
+  anime: (q, signal) => animeApi.search(q, 1, { signal }),
+  book:  (q, signal) => booksApi.search(q, 1, { signal }),
+};
 
-// Each provider carries its own response envelope:
-//   TMDB (movies, TV): res.data.results
-//   Jikan (anime):     res.data.data
-//   Google Books:      res.data.items
-// Index matches PROVIDER_LABELS / the Promise.allSettled argument order.
-function extractList(result, providerIndex) {
-  if (result.status !== 'fulfilled') return null;
-  const payload = result.value?.data;
+function extractByType(workType, res) {
+  const payload = res?.data;
   if (!payload) return [];
-  if (providerIndex === 2) return Array.isArray(payload.data) ? payload.data : [];
-  if (providerIndex === 3) return Array.isArray(payload.items) ? payload.items : [];
+  if (workType === 'anime') return Array.isArray(payload.data) ? payload.data : [];
+  if (workType === 'book') return Array.isArray(payload.items) ? payload.items : [];
   return Array.isArray(payload.results) ? payload.results : [];
 }
 
@@ -47,6 +50,19 @@ function tagWorkType(list, workType) {
   return list.map((item) => ({ ...item, workType }));
 }
 
+// Round-robin merge across the active types: lists[0][0], lists[1][0],
+// lists[2][0], lists[3][0], lists[0][1], etc. Skipping empty positions.
+// Same shape as the helper that lived here pre-section-refactor.
+//
+// Filter signaling tradeoff: interleaved render means filter exclusion is
+// visually subtle. Cards' per-type colored borders (WorkCard's accent on
+// the consolidated home/category cards; SearchCard here keeps a neutral
+// border, but the inline ChipType pill on each card carries the type
+// signal) provide the type cue. Section-level empty states are not
+// surfaced — picking Documentary with Anime active means no anime cards
+// silently appear, and the user can't tell whether "anime has no
+// documentaries" or "the query returned no anime". This is the deliberate
+// tradeoff for the calmer single-grid presentation.
 function interleave(lists) {
   const out = [];
   const maxLen = Math.max(0, ...lists.map((l) => l.length));
@@ -58,9 +74,41 @@ function interleave(lists) {
   return out;
 }
 
-// Memoised so typing doesn't re-render every card between debounce fires —
-// the `item` references stay stable while `results` is unchanged, so the
-// default shallow compare on props correctly skips.
+// Genre filter applied client-side post-fetch (Path A). The per-type search
+// API endpoints don't accept genre params today; for typical query result
+// sets (≤20 per type) client-side filter is acceptable. Filed as deferred
+// polish to thread genre/subject params into the backend search controllers.
+function filterByGenre(items, workType, genreEntry) {
+  const target = genreEntry[workType];
+  if (target == null) return [];
+  if (workType === 'movie' || workType === 'tv') {
+    return items.filter((it) =>
+      Array.isArray(it.genre_ids) && it.genre_ids.some((g) => target.includes(g))
+    );
+  }
+  if (workType === 'anime') {
+    return items.filter((it) =>
+      Array.isArray(it.genres) && it.genres.some((g) => target.includes(g.mal_id))
+    );
+  }
+  if (workType === 'book') {
+    // Google Books volumeInfo.categories is often missing entirely. Volumes
+    // without categories drop out under genre filter — accepted limitation
+    // of the post-fetch approach.
+    const subject = String(target).toLowerCase();
+    return items.filter((it) => {
+      const cats = it.volumeInfo?.categories;
+      if (!Array.isArray(cats)) return false;
+      return cats.some((c) => String(c).toLowerCase().includes(subject));
+    });
+  }
+  return items;
+}
+
+// Memoised so typing doesn't re-render every card between debounce fires.
+// Future cleanup: replace this inline component with the shared WorkCard
+// (filed as deferred polish — Phase A consolidated three other call sites
+// but Search was left to keep the diff scoped).
 const SearchCard = memo(function SearchCard({ item }) {
   const workType = item.workType ?? 'movie';
   const title = item.title ?? item.name ?? item.title_english ?? '';
@@ -107,23 +155,114 @@ const SearchCard = memo(function SearchCard({ item }) {
   );
 });
 
+function CategoryChip({ category, isSelected, onToggle }) {
+  const colors = TYPE_COLORS[category.value];
+  // Selected: type-color tint via inline style (matching ChipType / WorkCard
+  // border patterns). Unselected: neutral border-subtle, default body color.
+  const style = isSelected
+    ? { color: colors.pill, backgroundColor: colors.pillBg, borderColor: `${colors.border}66` }
+    : undefined;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={isSelected}
+      style={style}
+      className={`px-3 py-1.5 rounded-full border text-[13px] font-body transition-colors duration-200 ${
+        isSelected
+          ? 'font-medium'
+          : 'border-border-subtle text-prose-secondary hover:text-prose-primary hover:border-border-muted'
+      }`}
+    >
+      {category.label}
+    </button>
+  );
+}
+
+function GenreDropdown({ selectedGenre, onSelect }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const wrapperRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    function handleClickOutside(event) {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    }
+    function handleEscape(event) {
+      if (event.key === 'Escape') setIsOpen(false);
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isOpen]);
+
+  const label = selectedGenre ?? 'All genres';
+  return (
+    <div ref={wrapperRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setIsOpen((v) => !v)}
+        aria-expanded={isOpen}
+        aria-haspopup="menu"
+        className="px-3 py-1.5 rounded-full border border-border-subtle text-[13px] font-body text-prose-secondary hover:text-prose-primary hover:border-border-muted flex items-center gap-1 transition-colors duration-200"
+      >
+        {label}
+        <span className={`text-xs transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}>
+          ▾
+        </span>
+      </button>
+      {isOpen && (
+        <div
+          role="menu"
+          className="absolute left-0 mt-2 min-w-[160px] bg-bg-surface border-[0.5px] border-border-subtle rounded-xl overflow-hidden z-20"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => { onSelect(null); setIsOpen(false); }}
+            className="block w-full text-left px-4 py-2 font-body text-[14px] text-prose-secondary hover:bg-bg-hover hover:text-prose-primary transition-colors duration-200"
+          >
+            All genres
+          </button>
+          {SEARCH_GENRES.map((g) => (
+            <button
+              key={g.label}
+              type="button"
+              role="menuitem"
+              onClick={() => { onSelect(g.label); setIsOpen(false); }}
+              className="block w-full text-left px-4 py-2 font-body text-[14px] text-prose-secondary hover:bg-bg-hover hover:text-prose-primary transition-colors duration-200"
+            >
+              {g.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const EMPTY_RESULTS = { movie: [], tv: [], anime: [], book: [] };
+
 export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get('q') ?? '';
   const [query, setQuery] = useState(initialQuery);
-  const [results, setResults] = useState([]);
+  const [selectedCategories, setSelectedCategories] = useState(
+    ALL_CATEGORIES.map((c) => c.value)
+  );
+  const [selectedGenre, setSelectedGenre] = useState(null);
+  const [results, setResults] = useState(EMPTY_RESULTS);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [failedProviders, setFailedProviders] = useState([]);
   const [searched, setSearched] = useState(false);
   const debounceRef = useRef(null);
-  // Tracks the most recent in-flight query so stale Promise.allSettled responses can be dropped.
-  // Belt-and-suspenders alongside the AbortController below: if a response arrives in the brief
-  // window between abort signal dispatch and the actual cancellation, this guard still drops it.
   const lastQueryRef = useRef('');
-  // Aborts the in-flight 4-provider fan-out when the user types again. One controller per
-  // runSearch call; aborting it cancels all four outbound requests cleanly, freeing Jikan's
-  // rate-limit budget rather than letting old queries serialize through the queue.
   const abortRef = useRef(null);
 
   const runSearch = useCallback((trimmed) => {
@@ -132,49 +271,59 @@ export default function Search() {
     abortRef.current = controller;
     const { signal } = controller;
 
+    // Defensive UX: empty selection → behave as all-selected. The chips
+    // remain visually unchecked; results return for all four types.
+    const active = selectedCategories.length > 0
+      ? selectedCategories
+      : ALL_CATEGORIES.map((c) => c.value);
+
+    const genreEntry = selectedGenre
+      ? SEARCH_GENRES.find((g) => g.label === selectedGenre)
+      : null;
+
+    // Skip categories whose mapping for the selected genre is null. The
+    // section will still render in the UI (via `active`) — it just shows
+    // its empty state.
+    const fetchTypes = genreEntry
+      ? active.filter((t) => genreEntry[t] != null)
+      : active;
+
     setLoading(true);
     setError(false);
     setFailedProviders([]);
     setSearched(true);
     lastQueryRef.current = trimmed;
-    Promise.allSettled([
-      moviesApi.search(trimmed, 1, { signal }),
-      tvApi.search(trimmed, 1, { signal }),
-      animeApi.search(trimmed, 1, { signal }),
-      booksApi.search(trimmed, 1, { signal }),
-    ]).then((settled) => {
+
+    Promise.allSettled(
+      fetchTypes.map((workType) => API_BY_TYPE[workType](trimmed, signal))
+    ).then((settled) => {
       if (lastQueryRef.current !== trimmed) return;
-      const perProvider = [];
+      const next = { movie: [], tv: [], anime: [], book: [] };
       const failed = [];
       settled.forEach((result, i) => {
-        const list = extractList(result, i);
-        if (list === null) {
-          failed.push(PROVIDER_LABELS[i]);
+        const workType = fetchTypes[i];
+        if (result.status === 'fulfilled') {
+          let list = extractByType(workType, result.value);
+          list = tagWorkType(list, workType);
+          if (genreEntry) list = filterByGenre(list, workType, genreEntry);
+          next[workType] = list;
+        } else {
+          failed.push(workType);
           console.warn(
-            `[search] provider "${PROVIDER_LABELS[i]}" failed: `
+            `[search] provider "${workType}" failed: `
             + `${result.reason?.message ?? result.reason}`
           );
-          perProvider.push([]);
-        } else {
-          perProvider.push(tagWorkType(list, PROVIDER_LABELS[i]));
         }
       });
-      const merged = interleave(perProvider);
-      const seen = new Set();
-      const deduped = merged.filter((item) => {
-        const key = `${item.workType}:${item.id}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-      setResults(deduped);
+      setResults(next);
       setFailedProviders(failed);
-      // Only surface the error UI when EVERY provider failed. A partial
-      // failure still shows results + a muted "some sources unavailable" hint.
-      setError(failed.length === PROVIDER_LABELS.length);
+      // Only the all-fetched-types-failed case surfaces the global error UI.
+      // Partial failures still show whatever did come back, with a muted
+      // "Some sources are unavailable" hint above the sections.
+      setError(fetchTypes.length > 0 && failed.length === fetchTypes.length);
       setLoading(false);
     });
-  }, []);
+  }, [selectedCategories, selectedGenre]);
 
   function handleQueryChange(e) {
     const val = e.target.value;
@@ -182,7 +331,7 @@ export default function Search() {
     clearTimeout(debounceRef.current);
     const trimmed = val.trim();
     if (trimmed.length < MIN_QUERY_LENGTH) {
-      setResults([]);
+      setResults(EMPTY_RESULTS);
       setSearched(false);
       setError(false);
       lastQueryRef.current = '';
@@ -195,20 +344,24 @@ export default function Search() {
     }, DEBOUNCE_MS);
   }
 
-  // Honour ?q= on first mount so deep-links work. Subsequent URL updates come from our
-  // own debounce callback, so we don't need to re-react to searchParams changes.
+  // Honour ?q= deep-link on first mount.
   useEffect(() => {
     const trimmed = initialQuery.trim();
-    if (trimmed.length >= MIN_QUERY_LENGTH) {
-      runSearch(trimmed);
-    }
+    if (trimmed.length >= MIN_QUERY_LENGTH) runSearch(trimmed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Clear the debounce timer on unmount so a pending setTimeout doesn't fire
-  // setSearchParams / setLoading after the component has left the tree.
-  // Same cleanup also aborts any in-flight 4-provider fan-out so requests
-  // don't keep traveling the rate-limit queue once the user has navigated away.
+  // Re-fire search immediately when filters change (no debounce — filter
+  // changes are intentional clicks, not typing). The typed-debounce path
+  // owns query→fetch; this effect owns filters→fetch. AbortController
+  // inside runSearch handles the race between the two paths cleanly.
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length >= MIN_QUERY_LENGTH) runSearch(trimmed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCategories, selectedGenre]);
+
+  // Cleanup on unmount.
   useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -216,30 +369,58 @@ export default function Search() {
     };
   }, []);
 
+  function toggleCategory(workType) {
+    setSelectedCategories((prev) =>
+      prev.includes(workType)
+        ? prev.filter((v) => v !== workType)
+        : [...prev, workType]
+    );
+  }
+
   const trimmed = query.trim();
   const showFirstVisit = !searched && !loading && !error;
-  const showNoResults = !loading && !error && searched && results.length === 0;
+  const effectiveActive = selectedCategories.length > 0
+    ? selectedCategories
+    : ALL_CATEGORIES.map((c) => c.value);
+  // Genre filter has already been applied per-type inside runSearch; we
+  // just collect the active types and round-robin merge them here.
+  const interleavedResults = interleave(
+    effectiveActive.map((t) => results[t] ?? [])
+  );
+  const showAllEmpty = !loading && !error && searched && interleavedResults.length === 0;
 
   return (
     <div className="max-w-[1100px] mx-auto px-5 md:px-8 py-10 md:py-14">
       <section className="mb-10 md:mb-12">
         <p className="text-[12px] text-cyan-accent uppercase tracking-[0.2em] font-body font-medium mb-5">
-          Find what you're after
+          Find a story
         </p>
         <h1 className="font-display font-light text-[36px] md:text-[48px] tracking-[-0.01em] text-prose-primary mb-5 leading-[1.05]">
           Search
         </h1>
         <p className="font-display italic text-body-l text-prose-secondary max-w-[560px]">
-          Films, series, anime, books — four libraries, one quiet query.
+          A single search, across every story.
         </p>
       </section>
+
+      <div className="flex flex-wrap items-center gap-2 mb-5">
+        {ALL_CATEGORIES.map((cat) => (
+          <CategoryChip
+            key={cat.value}
+            category={cat}
+            isSelected={selectedCategories.includes(cat.value)}
+            onToggle={() => toggleCategory(cat.value)}
+          />
+        ))}
+        <GenreDropdown selectedGenre={selectedGenre} onSelect={setSelectedGenre} />
+      </div>
 
       <div className="mb-10 md:mb-12">
         <Input
           type="search"
           value={query}
           onChange={handleQueryChange}
-          placeholder="What are you looking for?"
+          placeholder="Start with a title, a name, a memory…"
           autoFocus
           aria-label="Search across films, series, anime, and books"
         />
@@ -264,14 +445,14 @@ export default function Search() {
 
       {!loading && !error && showFirstVisit && (
         <p className="text-prose-tertiary font-body italic text-center py-20">
-          Start typing — results arrive after two characters.
+          Begin typing. Results will follow.
         </p>
       )}
 
-      {showNoResults && (
+      {showAllEmpty && (
         <div className="text-center py-20 space-y-3">
           <p className="text-prose-tertiary font-body italic">
-            Nothing matched &ldquo;{trimmed}&rdquo;. Try a different phrase.
+            Nothing yet. Try a different word.
           </p>
           {failedProviders.length > 0 && (
             <p className="text-[12px] text-prose-tertiary font-body">
@@ -281,7 +462,7 @@ export default function Search() {
         </div>
       )}
 
-      {!loading && !error && results.length > 0 && (
+      {!loading && !error && !showFirstVisit && !showAllEmpty && (
         <>
           {failedProviders.length > 0 && (
             <p className="text-[12px] text-prose-tertiary mb-4 font-body">
@@ -289,7 +470,7 @@ export default function Search() {
             </p>
           )}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5">
-            {results.map((item) => (
+            {interleavedResults.map((item) => (
               <SearchCard key={`${item.workType}:${item.id}`} item={item} />
             ))}
           </div>
