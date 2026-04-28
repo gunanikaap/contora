@@ -263,12 +263,12 @@ export default function Surprise() {
               as="button"
               type="button"
               variant="interactive"
-              padding="lg"
+              padding="sm"
               onClick={() => handleMoodSelect(m.key)}
-              className="flex flex-col items-center gap-3 text-center"
+              className="flex flex-col items-center gap-2 text-center"
             >
-              <span className="text-4xl leading-none" aria-hidden="true">{m.emoji}</span>
-              <span className="font-display text-[16px] text-prose-primary leading-none">
+              <span className="text-2xl leading-none" aria-hidden="true">{m.emoji}</span>
+              <span className="font-display text-[13px] text-prose-primary leading-none">
                 {m.label}
               </span>
             </Card>
@@ -279,14 +279,14 @@ export default function Surprise() {
           type="button"
           onClick={handleWeatherMood}
           disabled={weatherLoading}
-          className="w-full bg-bg-surface border-[0.5px] border-border-subtle rounded-xl px-6 py-5 flex items-center justify-center gap-3 transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full bg-bg-surface border-[0.5px] border-border-subtle rounded-xl px-4 py-3 flex items-center justify-center gap-2 transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {weatherLoading ? (
             <Spinner size="sm" />
           ) : (
-            <span className="text-2xl leading-none" aria-hidden="true">🌦️</span>
+            <span className="text-xl leading-none" aria-hidden="true">🌦️</span>
           )}
-          <span className="font-display italic text-[16px] text-prose-secondary">
+          <span className="font-display italic text-[13px] text-prose-secondary">
             Let the weather decide
           </span>
         </button>
@@ -299,10 +299,10 @@ export default function Surprise() {
         <button
           type="button"
           onClick={() => setScreen('compare')}
-          className="w-full mt-4 bg-bg-surface border-[0.5px] border-border-subtle rounded-xl px-6 py-5 flex items-center justify-center gap-3 transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted"
+          className="w-full mt-4 bg-bg-surface border-[0.5px] border-border-subtle rounded-xl px-4 py-3 flex items-center justify-center gap-2 transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted"
         >
-          <span className="text-2xl leading-none" aria-hidden="true">⚖️</span>
-          <span className="font-display italic text-[16px] text-prose-secondary">
+          <span className="text-xl leading-none" aria-hidden="true">⚖️</span>
+          <span className="font-display italic text-[13px] text-prose-secondary">
             Help me decide between options
           </span>
         </button>
@@ -337,12 +337,12 @@ export default function Surprise() {
               as="button"
               type="button"
               variant="interactive"
-              padding="lg"
+              padding="sm"
               onClick={() => handleTypeSelect(t.key)}
-              className="flex flex-col items-center gap-3 text-center"
+              className="flex flex-col items-center gap-2 text-center"
             >
-              <span className="text-4xl leading-none" aria-hidden="true">{t.emoji}</span>
-              <span className="font-display text-[16px] text-prose-primary leading-none">
+              <span className="text-2xl leading-none" aria-hidden="true">{t.emoji}</span>
+              <span className="font-display text-[13px] text-prose-primary leading-none">
                 {t.label}
               </span>
             </Card>
