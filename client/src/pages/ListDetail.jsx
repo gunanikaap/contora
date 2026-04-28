@@ -3,11 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { listsApi } from '../api/lists.js';
 import { shareApi } from '../api/share.js';
-import { shareOrCopy } from '../utils/share.js';
 import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
-import { useToast } from '../components/ui/Toast.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ShareLinkModal from '../components/ShareLinkModal.jsx';
 
@@ -75,7 +73,6 @@ export default function ListDetail() {
   const { listId } = useParams();
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
-  const { showSuccess } = useToast();
   const [list, setList] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorStatus, setErrorStatus] = useState(null);
@@ -160,21 +157,6 @@ export default function ListDetail() {
     }
   }
 
-  async function handleShareClick() {
-    let url = shareUrl;
-    if (!url) {
-      const res = await shareApi.generateList(listId);
-      url = res.data.url;
-      setList((prev) => (prev ? { ...prev, shareToken: res.data.token } : prev));
-    }
-    try {
-      const result = await shareOrCopy({ title: list?.name ?? 'A list', url });
-      if (result === 'copied') showSuccess('Link copied.');
-    } catch {
-      // ignore
-    }
-  }
-
   async function handleGenerateShare() {
     const res = await shareApi.generateList(listId);
     setList((prev) => (prev ? { ...prev, shareToken: res.data.token } : prev));
@@ -254,16 +236,9 @@ export default function ListDetail() {
             <Button variant="secondary" size="md" onClick={startEdit}>
               Edit
             </Button>
-            <Button variant="secondary" size="md" onClick={handleShareClick}>
-              {shareUrl ? 'Share again' : 'Share this list'}
+            <Button variant="secondary" size="md" onClick={() => setShareModalOpen(true)}>
+              Share this list
             </Button>
-            <button
-              type="button"
-              onClick={() => setShareModalOpen(true)}
-              className="text-[13px] text-prose-tertiary hover:text-prose-primary font-body transition-colors duration-200 focus:outline-none focus-visible:underline"
-            >
-              Manage link
-            </button>
             <Button
               variant="destructive"
               size="md"
