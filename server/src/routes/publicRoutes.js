@@ -5,6 +5,7 @@ import {
   getPublicRating,
   getPublicWatchlist,
   getPublicWatched,
+  getPublicRatingsList,
   getPublicProfile,
   getPublicList,
 } from '../controllers/publicController.js';
@@ -18,6 +19,7 @@ router.get('/quote/:token',     getPublicQuote);
 router.get('/rating/:token',    getPublicRating);
 router.get('/watchlist/:token', getPublicWatchlist);
 router.get('/watched/:token',   getPublicWatched);
+router.get('/ratings/:token',   getPublicRatingsList);
 router.get('/profile/:token',   getPublicProfile);
 router.get('/list/:token',      getPublicList);
 

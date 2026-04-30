@@ -12,6 +12,7 @@ export const publicApi = {
   getRating(token)    { return publicClient.get(`/public/rating/${token}`); },
   getWatchlist(token) { return publicClient.get(`/public/watchlist/${token}`); },
   getWatched(token)   { return publicClient.get(`/public/watched/${token}`); },
+  getRatingsList(token, config = {}) { return publicClient.get(`/public/ratings/${token}`, config); },
   getProfile(token)   { return publicClient.get(`/public/profile/${token}`); },
   getList(token)      { return publicClient.get(`/public/list/${token}`); },
 };

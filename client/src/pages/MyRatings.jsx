@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth.js';
 import { worksApi } from '../api/works.js';
+import { shareApi } from '../api/share.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import WorkCard from '../components/WorkCard.jsx';
+import ShareLinkModal from '../components/ShareLinkModal.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 
 function ratingId(r) {
@@ -30,10 +33,26 @@ function detailsPath(r) {
 }
 
 export default function MyRatings() {
+  const { user, refreshUser } = useAuth();
   const [ratings, setRatings] = useState([]);
   const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+
+  const ratingsShareUrl = user?.ratingsShareToken
+    ? `${window.location.origin}/share/ratings/${user.ratingsShareToken}`
+    : null;
+
+  async function handleGenerateRatingsShare() {
+    await shareApi.generateRatings();
+    await refreshUser();
+  }
+
+  async function handleRevokeRatingsShare() {
+    await shareApi.revokeRatings();
+    await refreshUser();
+  }
 
   const load = useCallback(() => {
     setLoading(true);
@@ -64,16 +83,25 @@ export default function MyRatings() {
   return (
     <div className="max-w-[1100px] mx-auto px-5 md:px-8 py-10 md:py-14">
       <header className="mb-8 space-y-4">
-        <div>
-          <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
-            Your Ratings
-          </h1>
-          {!loading && !error && (
-            <p className="text-[13px] text-prose-tertiary tracking-[0.03em] font-body mt-1">
-              {ratings.length === 0
-                ? 'A diary of stars and thoughts.'
-                : `${ratings.length} ${ratings.length === 1 ? 'impression' : 'impressions'}, kept.`}
-            </p>
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
+          <div>
+            <h1 className="font-display text-[26px] text-prose-primary tracking-[-0.01em]">
+              Your Ratings
+            </h1>
+            {!loading && !error && (
+              <p className="text-[13px] text-prose-tertiary tracking-[0.03em] font-body mt-1">
+                {ratings.length === 0
+                  ? 'A diary of stars and thoughts.'
+                  : `${ratings.length} ${ratings.length === 1 ? 'impression' : 'impressions'}, kept.`}
+              </p>
+            )}
+          </div>
+          {!loading && !error && ratings.length > 0 && (
+            <div className="flex items-center gap-3 flex-wrap">
+              <Button variant="secondary" size="md" onClick={() => setShareModalOpen(true)}>
+                Share ratings
+              </Button>
+            </div>
           )}
         </div>
         {!loading && !error && ratings.length > 0 && (
@@ -160,6 +188,16 @@ export default function MyRatings() {
           })}
         </div>
       )}
+
+      <ShareLinkModal
+        open={shareModalOpen}
+        title="Share ratings"
+        itemLabel="ratings"
+        url={ratingsShareUrl}
+        onGenerate={handleGenerateRatingsShare}
+        onRevoke={handleRevokeRatingsShare}
+        onClose={() => setShareModalOpen(false)}
+      />
     </div>
   );
 }

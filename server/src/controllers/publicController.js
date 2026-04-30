@@ -122,6 +122,32 @@ export async function getPublicWatched(req, res, next) {
   }
 }
 
+// ─── Ratings list ──────────────────────────────────────────────
+
+export async function getPublicRatingsList(req, res, next) {
+  try {
+    const { token } = req.params;
+    const owner = await User.findOne({ ratingsShareToken: token });
+    if (!owner) return res.status(404).json({ error: 'Share link not found' });
+
+    const ratings = await Rating.find({ userId: owner._id })
+      .sort({ createdAt: -1 });
+
+    res.json({
+      ownerDisplayName: ownerDisplayName(owner),
+      ratings: ratings.map((r) => ({
+        workId: r.workId,
+        workType: r.workType,
+        value: r.value,
+        movieSnapshot: r.movieSnapshot ?? null,
+        ratedAt: r.createdAt,
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // ─── Profile (aggregate stats only — never email, never lists) ──
 
 const VALID_WORK_TYPES = ['movie', 'tv', 'anime', 'book'];

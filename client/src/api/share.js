@@ -11,6 +11,8 @@ export const shareApi = {
   revokeWatchlist()         { return apiClient.delete('/share/watchlist'); },
   generateWatched()         { return apiClient.post('/share/watched'); },
   revokeWatched()           { return apiClient.delete('/share/watched'); },
+  generateRatings()         { return apiClient.post('/share/ratings'); },
+  revokeRatings()           { return apiClient.delete('/share/ratings'); },
   generateProfile()         { return apiClient.post('/share/profile'); },
   revokeProfile()           { return apiClient.delete('/share/profile'); },
   generateList(listId)      { return apiClient.post(`/share/list/${listId}`); },

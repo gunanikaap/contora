@@ -74,6 +74,7 @@ const userSchema = new mongoose.Schema(
     // on insert; the field is added only when a token is actually generated.
     watchlistShareToken: { type: String, unique: true, sparse: true },
     watchedShareToken:   { type: String, unique: true, sparse: true },
+    ratingsShareToken:   { type: String, unique: true, sparse: true },
     profileShareToken:   { type: String, unique: true, sparse: true },
 
     // Email verification. New local-signup accounts start unverified and

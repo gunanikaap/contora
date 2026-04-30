@@ -6,6 +6,7 @@ import {
   generateRating, revokeRating,
   generateWatchlist, revokeWatchlist,
   generateWatched, revokeWatched,
+  generateRatings, revokeRatings,
   generateProfile, revokeProfile,
   generateList, revokeList,
 } from '../controllers/shareController.js';
@@ -22,6 +23,8 @@ router.post  ('/watchlist',           requireAuth, generateWatchlist);
 router.delete('/watchlist',           requireAuth, revokeWatchlist);
 router.post  ('/watched',             requireAuth, generateWatched);
 router.delete('/watched',             requireAuth, revokeWatched);
+router.post  ('/ratings',             requireAuth, generateRatings);
+router.delete('/ratings',             requireAuth, revokeRatings);
 router.post  ('/profile',             requireAuth, generateProfile);
 router.delete('/profile',             requireAuth, revokeProfile);
 router.post  ('/list/:listId',        requireAuth, generateList);

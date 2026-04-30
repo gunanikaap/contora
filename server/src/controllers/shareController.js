@@ -131,12 +131,15 @@ function makeUserTokenHandlers(field, pathPrefix) {
 
 const watchlist = makeUserTokenHandlers('watchlistShareToken', '/share/watchlist');
 const watched = makeUserTokenHandlers('watchedShareToken', '/share/watched');
+const ratings = makeUserTokenHandlers('ratingsShareToken', '/share/ratings');
 const profile = makeUserTokenHandlers('profileShareToken', '/share/profile');
 
 export const generateWatchlist = watchlist.generate;
 export const revokeWatchlist = watchlist.revoke;
 export const generateWatched = watched.generate;
 export const revokeWatched = watched.revoke;
+export const generateRatings = ratings.generate;
+export const revokeRatings = ratings.revoke;
 export const generateProfile = profile.generate;
 export const revokeProfile = profile.revoke;
 
