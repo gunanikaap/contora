@@ -122,22 +122,38 @@ export function useComments(workType, workId) {
   }, []);
 
   const toggleLike = useCallback(async (id) => {
-    // OPTIMISTIC. Flip immediately, fire API, roll back on failure.
-    let prevTopLevel, prevReplies;
-    setTopLevel((curr) => { prevTopLevel = curr; return curr.map((c) => (c.id === id ? optimisticToggle(c) : c)); });
-    setReplies((curr) => { prevReplies = curr; return curr.map((c) => (c.id === id ? optimisticToggle(c) : c)); });
+    // Capture pre-state from this render's closure. The previous version
+    // tried to capture inside the setState updater callback, but those
+    // callbacks don't run synchronously in React 18 — by the next line,
+    // the captured vars were still undefined, the spread crashed with a
+    // TypeError, and the catch-block rollback set state to undefined,
+    // breaking the entire comments list.
+    const prevTopLevel = topLevel;
+    const prevReplies = replies;
+
+    // Optimistic update — flip likedByMe + likeCount immediately.
+    setTopLevel((curr) =>
+      curr.map((c) => (c.id === id ? optimisticToggle(c) : c))
+    );
+    setReplies((curr) =>
+      curr.map((c) => (c.id === id ? optimisticToggle(c) : c))
+    );
 
     try {
       const target = [...prevTopLevel, ...prevReplies].find((c) => c.id === id);
       const wasLiked = target?.likedByMe;
-      const res = wasLiked ? await commentsApi.unlike(id) : await commentsApi.like(id);
-      // Reconcile with server's authoritative count (handles concurrent likes from elsewhere).
+      const res = wasLiked
+        ? await commentsApi.unlike(id)
+        : await commentsApi.like(id);
+      // Reconcile with the server's authoritative count (handles concurrent
+      // likes from elsewhere).
       const serverState = res.data;
-      const reconcile = (prev) => prev.map((c) => (
-        c.id === id
-          ? { ...c, likedByMe: serverState.liked, likeCount: serverState.likeCount }
-          : c
-      ));
+      const reconcile = (prev) =>
+        prev.map((c) =>
+          c.id === id
+            ? { ...c, likedByMe: serverState.liked, likeCount: serverState.likeCount }
+            : c
+        );
       setTopLevel(reconcile);
       setReplies(reconcile);
     } catch (err) {
@@ -146,7 +162,7 @@ export function useComments(workType, workId) {
       setReplies(prevReplies);
       throw err;
     }
-  }, []);
+  }, [topLevel, replies]);
 
   const reportComment = useCallback(async (id, { reason, note }) => {
     const res = await commentsApi.report(id, { reason, note });
