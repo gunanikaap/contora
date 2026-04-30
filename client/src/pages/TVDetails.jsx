@@ -14,6 +14,7 @@ import RatingNoteField from '../components/RatingNoteField.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ParallelUniverseModal from '../components/ParallelUniverseModal.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
+import CommentList from '../components/comments/CommentList.jsx';
 import SimilarWorks from '../components/SimilarWorks.jsx';
 import CastAndCrew from '../components/CastAndCrew.jsx';
 import WatchProviders from '../components/WatchProviders.jsx';
@@ -317,6 +318,7 @@ export default function TVDetails() {
         castAndCrew={<CastAndCrew credits={tv.credits} />}
         similarWorks={<SimilarWorks workType="tv" workId={tvId} />}
         quotesSection={<QuotesSection workType="tv" workId={tvId} />}
+        commentsSection={<CommentList workType="tv" workId={String(tvId)} />}
         whereToBlock={
           <WatchProviders
             providers={tv.watchProviders}

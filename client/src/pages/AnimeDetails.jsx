@@ -14,6 +14,7 @@ import RatingNoteField from '../components/RatingNoteField.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ParallelUniverseModal from '../components/ParallelUniverseModal.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
+import CommentList from '../components/comments/CommentList.jsx';
 import SimilarWorks from '../components/SimilarWorks.jsx';
 import CastAndCrew from '../components/CastAndCrew.jsx';
 import AnimeStreamingLinks from '../components/AnimeStreamingLinks.jsx';
@@ -323,6 +324,7 @@ export default function AnimeDetails() {
         castAndCrew={<CastAndCrew credits={anime.credits} />}
         similarWorks={<SimilarWorks workType="anime" workId={animeId} />}
         quotesSection={<QuotesSection workType="anime" workId={animeId} />}
+        commentsSection={<CommentList workType="anime" workId={String(animeId)} />}
         whereToBlock={whereToBlock}
         trailerBlock={trailerBlock}
         footerLinks={

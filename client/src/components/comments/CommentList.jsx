@@ -89,7 +89,12 @@ export default function CommentList({ workType, workId }) {
   }
 
   return (
-    <div className="space-y-6">
+    <section className="space-y-6">
+      <header className="mb-2">
+        <h2 className="font-display text-[26px] tracking-[-0.01em] text-prose-primary">
+          Comments
+        </h2>
+      </header>
       <CommentComposer onSubmit={addComment} />
 
       {/* Thread list */}
@@ -208,6 +213,6 @@ export default function CommentList({ workType, workId }) {
           }}
         />
       )}
-    </div>
+    </section>
   );
 }

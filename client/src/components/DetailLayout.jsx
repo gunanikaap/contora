@@ -23,6 +23,7 @@ export default function DetailLayout({
   castAndCrew,
   similarWorks,
   quotesSection,
+  commentsSection,
   whereToBlock,
   trailerBlock,
   extraMetaChips,
@@ -34,7 +35,7 @@ export default function DetailLayout({
   const chipKind = workType === 'movie' ? 'film' : workType;
   const cleanMetadata = metadata.filter(Boolean);
   const hasSections =
-    castAndCrew || similarWorks || quotesSection || whereToBlock || trailerBlock;
+    castAndCrew || similarWorks || quotesSection || commentsSection || whereToBlock || trailerBlock;
 
   return (
     <div className="relative">
@@ -126,6 +127,7 @@ export default function DetailLayout({
             {castAndCrew && <section>{castAndCrew}</section>}
             {similarWorks && <section>{similarWorks}</section>}
             {quotesSection && <section>{quotesSection}</section>}
+            {commentsSection && <section>{commentsSection}</section>}
           </div>
         )}
 
