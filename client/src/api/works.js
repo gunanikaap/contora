@@ -46,9 +46,6 @@ export const worksApi = {
   rate({ workId, workType = 'movie', value, movieSnapshot }) {
     return apiClient.post('/ratings', { workId, workType, value, movieSnapshot });
   },
-  updateNote({ workType = 'movie', workId, note }) {
-    return apiClient.patch(`/ratings/${enc(workType)}/${enc(workId)}/note`, { note });
-  },
   removeRating({ workType = 'movie', workId }) {
     return apiClient.delete(`/ratings/${enc(workType)}/${enc(workId)}`);
   },

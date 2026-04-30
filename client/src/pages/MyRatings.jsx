@@ -169,11 +169,6 @@ export default function MyRatings() {
                         {[releaseYear, ratedDate && `Rated ${ratedDate}`].filter(Boolean).join(' · ')}
                       </span>
                     </div>
-                    {r.note && (
-                      <p className="font-display italic text-[14px] md:text-[15px] leading-[1.5] text-prose-secondary pl-4 border-l-[0.5px] border-border-muted whitespace-pre-wrap break-words mt-1">
-                        {r.note}
-                      </p>
-                    )}
                     <div className="flex flex-wrap gap-2 pt-1">
                       <Button
                         as={Link}

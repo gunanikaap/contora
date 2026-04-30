@@ -10,7 +10,6 @@ import Button from '../components/ui/Button.jsx';
 import Chip from '../components/ui/Chip.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import AddToListMenu from '../components/AddToListMenu.jsx';
-import RatingNoteField from '../components/RatingNoteField.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ParallelUniverseModal from '../components/ParallelUniverseModal.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
@@ -226,12 +225,6 @@ export default function TVDetails() {
         </p>
         <StarRating value={workStatus.rating} onRate={handleRate} size="lg" />
       </div>
-      {workStatus.rating != null && (
-        <RatingNoteField
-          currentNote={workStatus.note}
-          onSave={(newNote) => workStatus.updateNote(newNote)}
-        />
-      )}
     </div>
   );
 

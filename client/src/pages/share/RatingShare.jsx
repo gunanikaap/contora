@@ -102,16 +102,6 @@ export default function RatingShare() {
           </div>
         </div>
 
-        {rating.note && (
-          <section className="space-y-3 max-w-2xl">
-            <p className="font-display italic text-body-l text-prose-secondary">
-              What {ownerDisplayName} wrote…
-            </p>
-            <p className="font-display italic text-[15px] md:text-[17px] leading-[1.6] text-prose-secondary pl-4 border-l-[0.5px] border-border-muted whitespace-pre-wrap">
-              {rating.note}
-            </p>
-          </section>
-        )}
       </div>
     </ShareChrome>
   );
