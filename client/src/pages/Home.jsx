@@ -226,7 +226,7 @@ export default function Home() {
           <div className="bg-bg-surface border border-border-subtle rounded-xl px-6 py-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-body text-prose-secondary font-body">
             <span className="font-medium text-prose-primary">{currentMonth.label}</span>
             <span>
-              {currentMonth.counts?.movie ?? 0} films · {currentMonth.counts?.tv ?? 0} series · {currentMonth.counts?.anime ?? 0} anime · {currentMonth.counts?.book ?? 0} books
+              {currentMonth.counts?.movie ?? 0} Films · {currentMonth.counts?.tv ?? 0} Series · {currentMonth.counts?.anime ?? 0} Anime · {currentMonth.counts?.book ?? 0} Books
             </span>
             <Link
               to="/stats"
