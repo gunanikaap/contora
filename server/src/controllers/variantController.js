@@ -2,8 +2,7 @@ import { validationResult } from 'express-validator';
 import variantRepository from '../repositories/variantRepository.js';
 import userRepository from '../repositories/userRepository.js';
 import reportRepository from '../repositories/reportRepository.js';
-
-const AUTO_HIDE_THRESHOLD = 3;
+import { AUTO_HIDE_THRESHOLD } from '../config/moderation.js';
 
 // Per-request shape for the wire. `isMine` is computed against the calling
 // user, not stored on the document — hence not part of the model.
