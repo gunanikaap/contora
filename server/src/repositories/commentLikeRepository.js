@@ -12,6 +12,12 @@ const commentLikeRepository = {
     return CommentLike.findOneAndDelete({ commentId, userId });
   },
 
+  // Cascade used when a comment is hard-deleted (leaf removal, by user or
+  // admin). Returns the Mongoose deletion result with deletedCount.
+  removeAllForComment(commentId) {
+    return CommentLike.deleteMany({ commentId });
+  },
+
   // Hydrate the viewer's like-state for a thread in a single query. Returns
   // an array of CommentLike docs (each carrying commentId) restricted to
   // the requested commentIds. Guest viewers (userId null) get an empty

@@ -48,6 +48,51 @@ const commentRepository = {
     return { topLevel, replies };
   },
 
+  // Paginated public read. Returns top-level comments older than the cursor
+  // (or newest 20 if no cursor), plus all replies for those top-level
+  // comments. Cursor is an ISO date string of the last item's createdAt
+  // from the prior page; the controller computes nextCursor from the last
+  // returned item.
+  async findForWorkPaginated(workType, workId, viewerId, { cursor, pageSize = 20 } = {}) {
+    const visibility = visibilityPredicate(viewerId);
+
+    const topLevelQuery = {
+      workType,
+      workId: String(workId),
+      parentId: null,
+      ...visibility,
+    };
+    if (cursor) {
+      topLevelQuery.createdAt = { $lt: new Date(cursor) };
+    }
+
+    const topLevel = await Comment.find(topLevelQuery)
+      .sort({ createdAt: -1 })
+      .limit(pageSize)
+      .populate(POPULATE_AUTHOR);
+
+    // Implicit reply-cascade: when no top-level comments survive the
+    // visibility filter (e.g. all hidden), we return without querying
+    // replies. This is what keeps replies under hidden parents invisible
+    // to guests — the visibility predicate itself doesn't traverse parent
+    // state. If this early return is ever removed, hidden-parent replies
+    // will leak through and a parent-state filter must be added to the
+    // reply query below.
+    if (topLevel.length === 0) {
+      return { topLevel: [], replies: [] };
+    }
+
+    const topLevelIds = topLevel.map((c) => c._id);
+    const replies = await Comment.find({
+      parentId: { $in: topLevelIds },
+      ...visibility,
+    })
+      .sort({ createdAt: 1 })
+      .populate(POPULATE_AUTHOR);
+
+    return { topLevel, replies };
+  },
+
   findById(id) {
     return Comment.findById(id).populate(POPULATE_AUTHOR);
   },
@@ -100,13 +145,25 @@ const commentRepository = {
     ).populate(POPULATE_AUTHOR);
   },
 
-  // Atomic +1 / -1 on likeCount, paired with a CommentLike insert/delete by
-  // the controller. Returns the post-update doc.
-  incrementLikeCount(id, delta) {
+  // Atomic ±1 on likeCount, paired with a CommentLike insert/delete by the
+  // controller. Aggregation-pipeline form so we can floor the result at 0
+  // in the same atomic write — defensive against any race that could
+  // otherwise produce a negative count. Mongoose 7+ requires
+  // updatePipeline: true to opt into the array-as-update form; same flag
+  // the variant moderation backfill in server.js uses.
+  async incrementLikeCount(id, delta) {
     return Comment.findByIdAndUpdate(
       id,
-      { $inc: { likeCount: delta } },
-      { new: true }
+      [
+        {
+          $set: {
+            likeCount: {
+              $max: [0, { $add: ['$likeCount', delta] }],
+            },
+          },
+        },
+      ],
+      { new: true, updatePipeline: true }
     );
   },
 

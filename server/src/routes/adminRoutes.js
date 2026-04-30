@@ -7,6 +7,11 @@ import {
   adminRestoreVariant,
   adminDeleteVariant,
 } from '../controllers/variantController.js';
+import {
+  adminListFlaggedComments,
+  adminRestoreComment,
+  adminDeleteComment,
+} from '../controllers/commentController.js';
 
 const router = Router();
 
@@ -37,6 +42,35 @@ router.delete(
   requireRole('admin'),
   validate([param('id').isMongoId()]),
   adminDeleteVariant
+);
+
+// ─── Comment moderation ────────────────────────────────────────────
+
+router.get(
+  '/comments/flagged',
+  requireAuth,
+  requireRole('admin'),
+  validate([
+    query('page').optional().isInt({ min: 1 }),
+    query('pageSize').optional().isInt({ min: 1, max: 50 }),
+  ]),
+  adminListFlaggedComments
+);
+
+router.post(
+  '/comments/:id/restore',
+  requireAuth,
+  requireRole('admin'),
+  validate([param('id').isMongoId()]),
+  adminRestoreComment
+);
+
+router.delete(
+  '/comments/:id',
+  requireAuth,
+  requireRole('admin'),
+  validate([param('id').isMongoId()]),
+  adminDeleteComment
 );
 
 export default router;
