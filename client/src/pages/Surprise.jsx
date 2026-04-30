@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  Laugh,
+  Sun,
+  Sofa,
+  Heart,
+  Flame,
+  Ghost,
+  Brain,
+  Compass,
+  CloudSun,
+  Scale,
+} from 'lucide-react';
 import { recommendApi } from '../api/recommend.js';
 import { weatherToMood } from '../utils/weatherMood.js';
 import Button from '../components/ui/Button.jsx';
@@ -12,14 +24,14 @@ import SurpriseCompare from '../components/SurpriseCompare.jsx';
 const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
 const MOODS = [
-  { key: 'funny',        emoji: '😂', label: 'Funny' },
-  { key: 'feel_good',    emoji: '🌈', label: 'Feel-good' },
-  { key: 'chill',        emoji: '🛋️', label: 'Chill' },
-  { key: 'romantic',     emoji: '💕', label: 'Romantic' },
-  { key: 'thrilling',    emoji: '🔥', label: 'Thrilling' },
-  { key: 'scary',        emoji: '😱', label: 'Scary' },
-  { key: 'mind_bending', emoji: '🌌', label: 'Mind-bending' },
-  { key: 'adventure',    emoji: '🗡️', label: 'Adventure' },
+  { key: 'funny',        icon: Laugh,    label: 'Funny' },
+  { key: 'feel_good',    icon: Sun,      label: 'Feel-good' },
+  { key: 'chill',        icon: Sofa,     label: 'Chill' },
+  { key: 'romantic',     icon: Heart,    label: 'Romantic' },
+  { key: 'thrilling',    icon: Flame,    label: 'Thrilling' },
+  { key: 'scary',        icon: Ghost,    label: 'Scary' },
+  { key: 'mind_bending', icon: Brain,    label: 'Mind-bending' },
+  { key: 'adventure',    icon: Compass,  label: 'Adventure' },
 ];
 
 // Type labels aligned with Phase 7A category page titles (Films / Series / Anime / Books)
@@ -267,7 +279,7 @@ export default function Surprise() {
               onClick={() => handleMoodSelect(m.key)}
               className="flex flex-col items-center gap-2 text-center"
             >
-              <span className="text-2xl leading-none" aria-hidden="true">{m.emoji}</span>
+              <m.icon size={24} strokeWidth={1.75} className="text-prose-secondary" aria-hidden="true" />
               <span className="font-display text-[13px] text-prose-primary leading-none">
                 {m.label}
               </span>
@@ -284,7 +296,7 @@ export default function Surprise() {
           {weatherLoading ? (
             <Spinner size="sm" />
           ) : (
-            <span className="text-xl leading-none" aria-hidden="true">🌦️</span>
+            <CloudSun size={20} strokeWidth={1.75} className="text-prose-secondary" aria-hidden="true" />
           )}
           <span className="font-display italic text-[13px] text-prose-secondary">
             Let the weather decide
@@ -301,7 +313,7 @@ export default function Surprise() {
           onClick={() => setScreen('compare')}
           className="w-full mt-4 bg-bg-surface border-[0.5px] border-border-subtle rounded-xl px-4 py-3 flex items-center justify-center gap-2 transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[3px] hover:border-border-muted"
         >
-          <span className="text-xl leading-none" aria-hidden="true">⚖️</span>
+          <Scale size={20} strokeWidth={1.75} className="text-prose-secondary" aria-hidden="true" />
           <span className="font-display italic text-[13px] text-prose-secondary">
             Help me decide between options
           </span>
