@@ -3,8 +3,6 @@ import { requireAuth, optionalAuth } from '../middleware/auth.js';
 import {
   rateMovie,
   rateMovieValidation,
-  updateNote,
-  updateNoteValidation,
   unrateMovie,
   unrateByWork,
   getMyRatings,
@@ -17,9 +15,6 @@ import {
 const router = Router();
 
 router.post('/', requireAuth, ...rateMovieValidation, rateMovie);
-
-// Note-only update on an existing rating
-router.patch('/:workType/:workId/note', requireAuth, ...updateNoteValidation, updateNote);
 
 // New canonical delete by workType + workId
 router.delete('/:workType/:workId', requireAuth, unrateByWork);

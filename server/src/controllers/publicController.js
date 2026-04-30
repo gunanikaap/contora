@@ -67,7 +67,6 @@ export async function getPublicRating(req, res, next) {
       ownerDisplayName: ownerDisplayName(owner),
       rating: {
         value: rating.value,
-        note: rating.note ?? '',
         workType: rating.workType,
         workId: rating.workId,
         movieSnapshot: rating.movieSnapshot ?? null,

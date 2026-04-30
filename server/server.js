@@ -31,6 +31,7 @@ import passport from './src/config/passport.js';
 import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
 import Variant from './src/models/Variant.js';
 import User from './src/models/User.js';
+import Rating from './src/models/Rating.js';
 
 const app = express();
 
@@ -121,10 +122,35 @@ async function backfillEmailVerified() {
   }
 }
 
+// One-time removal of the `note` field from all rating documents.
+// Phase B of the rating-note removal — the feature was removed from the
+// frontend in commit 3fcb0b4; this migration drops the field from
+// Mongoose's tracked surface and from existing documents. Idempotent —
+// once $unset has run on a document, the $exists filter no longer matches.
+//
+// strict: false is load-bearing. The first iteration of this migration
+// silently failed because Mongoose's default strict mode strips operators
+// targeting schema-removed fields from updates ($unset on `note` was
+// dropped, but timestamps: true auto-bumped updatedAt, producing a
+// misleading modifiedCount that masked the real no-op). Bypassing strict
+// is the documented escape hatch for exactly this case — destructive ops
+// on fields the schema no longer knows about.
+async function dropRatingNotes() {
+  const result = await Rating.updateMany(
+    { note: { $exists: true } },
+    { $unset: { note: '' } },
+    { strict: false }
+  );
+  if (result.modifiedCount > 0) {
+    console.log(`[migration] dropped \`note\` field from ${result.modifiedCount} rating documents`);
+  }
+}
+
 connectDB()
   .then(async () => {
     await backfillVariantModerationFields();
     await backfillEmailVerified();
+    await dropRatingNotes();
     app.listen(env.PORT, () => {
       console.log(`Server running on port ${env.PORT} [${env.NODE_ENV}]`);
     });

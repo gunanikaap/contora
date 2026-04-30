@@ -14,7 +14,7 @@ const VALID_FORMATS = ['json', 'csv'];
 const CSV_COLUMNS = {
   watchlist: ['workType', 'workId', 'title', 'posterPath', 'releaseDate', 'runtime', 'addedAt'],
   watched:   ['workType', 'workId', 'title', 'posterPath', 'releaseDate', 'runtime', 'addedAt'],
-  ratings:   ['workType', 'workId', 'title', 'rating', 'note', 'ratedAt'],
+  ratings:   ['workType', 'workId', 'title', 'rating', 'ratedAt'],
   quotes:    ['workType', 'workId', 'title', 'text', 'context', 'speaker', 'createdAt'],
 };
 
@@ -63,7 +63,6 @@ function flattenEntry(category, entry) {
       workId: entry.workId,
       title: s.title ?? '',
       rating: entry.value,
-      note: entry.note ?? '',
       ratedAt: entry.createdAt ? new Date(entry.createdAt).toISOString() : '',
     };
   }
