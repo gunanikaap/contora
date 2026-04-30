@@ -3,7 +3,7 @@ import { moviesApi } from '../api/movies.js';
 import { tvApi } from '../api/tv.js';
 import { animeApi } from '../api/anime.js';
 import { booksApi } from '../api/books.js';
-import WorkCard from './WorkCard.jsx';
+import HorizontalRow from './HorizontalRow.jsx';
 
 const API_BY_TYPE = {
   movie: moviesApi,
@@ -11,19 +11,6 @@ const API_BY_TYPE = {
   anime: animeApi,
   book: booksApi,
 };
-
-function SkeletonCard() {
-  return (
-    <div className="bg-bg-surface/50 border-[0.5px] border-border-subtle rounded-xl overflow-hidden">
-      <div className="w-full aspect-[2/3] bg-bg-elevated/40" />
-      <div className="p-4 md:p-3 space-y-2">
-        <div className="h-3 w-12 bg-bg-elevated/40 rounded" />
-        <div className="h-4 w-3/4 bg-bg-elevated/40 rounded" />
-        <div className="h-3 w-1/2 bg-bg-elevated/40 rounded" />
-      </div>
-    </div>
-  );
-}
 
 export default function SimilarWorks({ workType, workId }) {
   const [items, setItems] = useState([]);
@@ -62,32 +49,22 @@ export default function SimilarWorks({ workType, workId }) {
 
   if (!workType || !API_BY_TYPE[workType]) return null;
 
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <h3 className="font-display italic text-[22px] leading-[1.3] text-prose-primary">
-          Similar works
-        </h3>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-5">
-          {Array.from({ length: 6 }, (_, i) => <SkeletonCard key={i} />)}
-        </div>
-      </div>
-    );
-  }
+  // Empty/error post-fetch → render nothing (restraint over a half-broken section).
+  // `!loading` gate keeps the initial-fetch state flowing through to HorizontalRow's
+  // skeletons; without it, items=[] would null the section before the request resolves.
+  if (!loading && (error || items.length === 0)) return null;
 
-  // Empty (post-fetch) and error both render nothing — restraint over a half-broken section.
-  if (error || items.length === 0) return null;
+  // Preserve previous behavior: parent's workType is the per-item fallback for border color.
+  const itemsWithType = items.map((item) => ({
+    ...item,
+    workType: item.workType ?? workType,
+  }));
 
   return (
-    <div className="space-y-6">
-      <h3 className="font-display italic text-[22px] leading-[1.3] text-prose-primary">
-        Similar works
-      </h3>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-5">
-        {items.map((item) => (
-          <WorkCard key={`${item.workType ?? workType}:${item.id}`} item={item} workType={item.workType ?? workType} />
-        ))}
-      </div>
-    </div>
+    <HorizontalRow
+      title="Similar works"
+      items={itemsWithType}
+      loading={loading}
+    />
   );
 }
