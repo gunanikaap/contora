@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useComments } from '../../hooks/useComments.js';
 import CommentComposer from './CommentComposer.jsx';
+import CommentReplyComposer from './CommentReplyComposer.jsx';
 import CommentCard from './CommentCard.jsx';
 import ReportCommentDialog from './ReportCommentDialog.jsx';
 import ConfirmDialog from '../ConfirmDialog.jsx';
@@ -27,6 +28,7 @@ export default function CommentList({ workType, workId }) {
     hasMore,
     loadMore,
     addComment,
+    addReply,
     editComment,
     deleteComment,
     toggleLike,
@@ -38,6 +40,7 @@ export default function CommentList({ workType, workId }) {
   // a simple id since the dialog only needs that to wire onSubmit.
   const [confirmDelete, setConfirmDelete] = useState(null); // { id, hasReplies } | null
   const [reportingId, setReportingId] = useState(null);
+  const [replyingToId, setReplyingToId] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
   // Group replies by parentId for O(1) lookup during render. Memoized so
@@ -117,12 +120,23 @@ export default function CommentList({ workType, workId }) {
                 <li key={comment.id}>
                   <CommentCard
                     comment={comment}
-                    onReplyClick={() => {}}
+                    onReplyClick={() => setReplyingToId(comment.id)}
                     onEdit={editComment}
                     onDelete={handleDeleteRequest}
                     onReport={setReportingId}
                     onToggleLike={toggleLike}
                   />
+                  {replyingToId === comment.id && (
+                    <CommentReplyComposer
+                      parentUsername={comment.author.username}
+                      onCancel={() => setReplyingToId(null)}
+                      onSubmit={async (body) => {
+                        const created = await addReply(comment.id, body);
+                        setReplyingToId(null);
+                        return created;
+                      }}
+                    />
+                  )}
                   {threadReplies.length > 0 && (
                     <ul className="ml-8 mt-1 mb-3 pl-4 border-l-[0.5px] border-border-subtle/40 divide-y divide-border-subtle/20">
                       {threadReplies.map((reply) => (

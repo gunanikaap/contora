@@ -1,10 +1,14 @@
-import { useId } from 'react';
+import { forwardRef, useId } from 'react';
 
 // Per DESIGN_SYSTEM.md §7.3.
 // Same shape as Input + resize-y, min-height 84px, optional char counter.
 // Pass `value` (controlled) for the counter to count correctly.
+//
+// Wrapped in forwardRef so callers can focus the underlying <textarea>
+// directly (e.g. CommentReplyComposer auto-focuses on mount). Existing
+// callers that don't pass a ref are unaffected — forwardRef is additive.
 
-export default function Textarea({
+const Textarea = forwardRef(function Textarea({
   label,
   error,
   className = '',
@@ -14,7 +18,7 @@ export default function Textarea({
   showCounter = false,
   value,
   ...rest
-}) {
+}, ref) {
   const generatedId = useId();
   const id = providedId ?? generatedId;
   const length = typeof value === 'string' ? value.length : 0;
@@ -39,6 +43,7 @@ export default function Textarea({
         </label>
       )}
       <textarea
+        ref={ref}
         id={id}
         disabled={disabled}
         maxLength={maxLength}
@@ -60,4 +65,6 @@ export default function Textarea({
       </div>
     </div>
   );
-}
+});
+
+export default Textarea;
