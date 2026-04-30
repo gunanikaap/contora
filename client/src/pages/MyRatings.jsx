@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { worksApi } from '../api/works.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
-import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
+import WorkCard from '../components/WorkCard.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 
 function ratingId(r) {
@@ -20,10 +20,6 @@ function ratingKey(r) {
   return `${ratingWorkType(r)}:${ratingId(r)}`;
 }
 
-function workTypeToChip(wt) {
-  return wt === 'movie' ? 'film' : wt;
-}
-
 function detailsPath(r) {
   const id = ratingId(r);
   const wt = ratingWorkType(r);
@@ -31,13 +27,6 @@ function detailsPath(r) {
   if (wt === 'anime') return `/anime/${id}`;
   if (wt === 'tv') return `/tv/${id}`;
   return `/movies/${id}`;
-}
-
-function formatRatedDate(dateStr) {
-  if (!dateStr) return null;
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
 export default function MyRatings() {
@@ -128,70 +117,48 @@ export default function MyRatings() {
       )}
 
       {!loading && !error && visible.length > 0 && (
-        <ul className="space-y-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 md:gap-6">
           {visible.map((r) => {
             const wt = ratingWorkType(r);
-            const posterSrc = resolvePosterSrc(r.movieSnapshot?.posterPath);
-            const title = r.movieSnapshot?.title ?? 'Unknown';
-            const releaseYear = r.movieSnapshot?.releaseDate?.slice(0, 4) ?? null;
-            const ratedDate = formatRatedDate(r.createdAt);
+            // Adapter for WorkCard. vote_average: null hides WorkCard's
+            // internal star row so the user's personal rating below is
+            // the only stars visible in the cell — same trick Watchlist
+            // and Watched use.
+            const cardItem = {
+              id: ratingId(r),
+              workType: wt,
+              title: r.movieSnapshot?.title ?? '',
+              poster_url: resolvePosterSrc(r.movieSnapshot?.posterPath),
+              release_date: r.movieSnapshot?.releaseDate ?? null,
+              vote_average: null,
+            };
             return (
-              <li
-                key={r._id}
-                className="bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-4 md:p-5 transition-colors duration-300 ease-gentle hover:border-border-muted focus-within:border-border-muted"
-              >
-                <div className="flex gap-4 md:gap-5">
-                  <Link to={detailsPath(r)} className="shrink-0 group">
-                    {posterSrc ? (
-                      <img
-                        src={posterSrc}
-                        alt={title}
-                        className="w-16 md:w-20 aspect-[2/3] object-cover rounded-md border-[0.5px] border-border-subtle group-hover:border-border-muted transition-colors duration-200"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="w-16 md:w-20 aspect-[2/3] bg-bg-elevated rounded-md flex items-center justify-center text-prose-muted text-[10px] font-body">
-                        No poster
-                      </div>
-                    )}
-                  </Link>
-                  <div className="flex-1 min-w-0 flex flex-col gap-2">
-                    <ChipType type={workTypeToChip(wt)} />
-                    <Link
-                      to={detailsPath(r)}
-                      className="font-display text-[18px] md:text-[20px] leading-[1.25] text-prose-primary line-clamp-2 hover:text-lavender transition-colors duration-200"
-                    >
-                      {title}
-                    </Link>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <StarRating value={r.value} readOnly size="sm" />
-                      <span className="text-[12px] text-prose-tertiary font-body">
-                        {[releaseYear, ratedDate && `Rated ${ratedDate}`].filter(Boolean).join(' · ')}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <Button
-                        as={Link}
-                        to={detailsPath(r)}
-                        variant="secondary"
-                        size="sm"
-                      >
-                        Edit rating
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleUnrate(r)}
-                      >
-                        Remove rating
-                      </Button>
-                    </div>
-                  </div>
+              <div key={r._id} className="flex flex-col gap-3">
+                <WorkCard item={cardItem} workType={wt} />
+                <StarRating value={r.value} readOnly size="sm" />
+                <div className="flex flex-col gap-2">
+                  <Button
+                    as={Link}
+                    to={detailsPath(r)}
+                    variant="primary"
+                    size="sm"
+                    className="w-full"
+                  >
+                    Edit rating
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => handleUnrate(r)}
+                  >
+                    Remove
+                  </Button>
                 </div>
-              </li>
+              </div>
             );
           })}
-        </ul>
+        </div>
       )}
     </div>
   );
