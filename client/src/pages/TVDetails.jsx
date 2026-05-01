@@ -20,6 +20,7 @@ import WatchProviders from '../components/WatchProviders.jsx';
 import DetailLayout from '../components/DetailLayout.jsx';
 import { pickCertification, isAdultRating } from '../utils/certification.js';
 import { estimateRuntime } from '../utils/runtime.js';
+import { resolveRegion } from '../utils/regions.js';
 
 const IMG_BASE = 'https://image.tmdb.org/t/p/';
 
@@ -35,7 +36,7 @@ export default function TVDetails() {
   const [watchedBusy, setWatchedBusy] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [variantsOpen, setVariantsOpen] = useState(false);
-  const [region, setRegion] = useState(() => localStorage.getItem('cineverse_region') || 'IN');
+  const [region, setRegion] = useState(() => resolveRegion(user));
   const [userLists, setUserLists] = useState([]);
 
   const workStatus = useWorkStatus(tvId, 'tv');

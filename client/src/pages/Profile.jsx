@@ -17,6 +17,7 @@ import { useToast } from '../components/ui/Toast.jsx';
 import QuoteModal from '../components/QuoteModal.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import ShareLinkModal from '../components/ShareLinkModal.jsx';
+import { REGIONS, resolveRegion } from '../utils/regions.js';
 
 const DETAIL_PATH = {
   movie: (id) => `/movies/${id}`,
@@ -70,10 +71,6 @@ function formatMemberSince(dateStr) {
 
 function extractErrorMessage(err, fallback) {
   return err?.response?.data?.message ?? err?.response?.data?.error ?? fallback;
-}
-
-function getStoredRegion() {
-  return localStorage.getItem('cineverse_region') || 'US';
 }
 
 function YourListsSection() {
@@ -136,8 +133,10 @@ function SubscriptionsSection({ user, onUpdated }) {
   const [providers, setProviders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [providersError, setProvidersError] = useState(false);
+  const [savingRegion, setSavingRegion] = useState(false);
+  const [regionError, setRegionError] = useState(null);
   const { showSuccess, showError } = useToast();
-  const region = getStoredRegion();
+  const region = resolveRegion(user);
 
   // Local mirror of user.streamingSubscriptions so toggles feel instant
   // (optimistic). The auth-context user gets refreshed after each successful
@@ -193,8 +192,62 @@ function SubscriptionsSection({ user, onUpdated }) {
     }
   }
 
+  async function handleRegionChange(newRegion) {
+    setSavingRegion(true);
+    setRegionError(null);
+    try {
+      await usersApi.updateMe({ region: newRegion });
+      // refreshUser() bubbles the updated user.region back into this
+      // component, which re-runs the providers effect (region is its dep).
+      await onUpdated();
+    } catch (err) {
+      setRegionError(
+        err?.response?.data?.error
+        ?? err?.response?.data?.errors?.[0]?.msg
+        ?? "Couldn't save region. Try again."
+      );
+    } finally {
+      setSavingRegion(false);
+    }
+  }
+
   return (
     <section className="space-y-5 max-w-2xl">
+      <div className="space-y-2">
+        <label
+          htmlFor="region-select"
+          className="block text-[12px] text-prose-tertiary uppercase tracking-[0.1em] font-body font-medium"
+        >
+          Your region
+        </label>
+        <p className="text-[13px] text-prose-secondary font-body leading-relaxed">
+          Filters which streaming services and age ratings show up across the app.
+        </p>
+        <div className="flex items-center gap-3 flex-wrap">
+          <select
+            id="region-select"
+            value={region}
+            onChange={(e) => handleRegionChange(e.target.value)}
+            disabled={savingRegion}
+            className="bg-bg-elevated border-[0.5px] border-border-subtle rounded-lg px-4 py-[10px] text-[14px] font-body text-prose-primary focus:outline-none focus:border-lavender disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {REGIONS.map((r) => (
+              <option key={r.code} value={r.code}>
+                {r.flag} {r.name}
+              </option>
+            ))}
+          </select>
+          {savingRegion && (
+            <span className="text-[12px] text-prose-tertiary font-body italic">Saving…</span>
+          )}
+        </div>
+        {regionError && (
+          <p className="text-[12px] text-state-danger font-body" role="alert">
+            {regionError}
+          </p>
+        )}
+      </div>
+
       <div>
         <h2 className="font-display italic text-[22px] leading-[1.3] text-prose-primary">
           Your subscriptions

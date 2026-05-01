@@ -51,6 +51,17 @@ const userSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    // ISO 3166 alpha-2 country code for the user's saved region preference.
+    // Drives streaming-provider availability and age-certification display.
+    // Null means "not set" — the client falls back to localStorage and then
+    // to a hardcoded default ('US'), so existing users see no behavior
+    // change until they explicitly pick a region in Profile.
+    region: {
+      type: String,
+      match: /^[A-Z]{2}$/,
+      uppercase: true,
+      default: null,
+    },
     // Owner-controlled public share tokens. Each is a base64url string from
     // crypto.randomBytes(16); regenerating replaces the old value, revoking
     // sets it to null. Sparse uniqueness lets multiple users keep null tokens

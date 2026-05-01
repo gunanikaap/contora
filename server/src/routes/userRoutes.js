@@ -18,6 +18,10 @@ router.patch(
     .withMessage('Usernames are 3 to 24 characters.')
     .matches(/^[a-zA-Z0-9_]+$/)
     .withMessage('Usernames use letters, numbers, and underscores only.'),
+  body('region')
+    .optional({ nullable: true })
+    .matches(/^[A-Z]{2}$/)
+    .withMessage('region must be a 2-letter ISO 3166 alpha-2 code'),
   updateMe
 );
 

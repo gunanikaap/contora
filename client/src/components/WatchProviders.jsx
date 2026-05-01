@@ -1,21 +1,10 @@
+import { REGIONS } from '../utils/regions.js';
+
 // TMDB serves provider logos at /t/p/{size}/{logo_path}. We use 'original'
 // here (transparent PNG) so the logos look crisp at the larger Stream tier
 // (56px) where w92 looks soft. The image element is constrained by Tailwind
 // classes so the bandwidth cost stays modest.
 const IMG_BASE = 'https://image.tmdb.org/t/p/original';
-
-const REGIONS = [
-  { code: 'AU', name: 'Australia', flag: '🇦🇺' },
-  { code: 'CA', name: 'Canada', flag: '🇨🇦' },
-  { code: 'FR', name: 'France', flag: '🇫🇷' },
-  { code: 'DE', name: 'Germany', flag: '🇩🇪' },
-  { code: 'IN', name: 'India', flag: '🇮🇳' },
-  { code: 'IE', name: 'Ireland', flag: '🇮🇪' },
-  { code: 'JP', name: 'Japan', flag: '🇯🇵' },
-  { code: 'KR', name: 'South Korea', flag: '🇰🇷' },
-  { code: 'GB', name: 'United Kingdom', flag: '🇬🇧' },
-  { code: 'US', name: 'United States', flag: '🇺🇸' },
-];
 
 // Visual size hierarchy. Stream is the primary tier — these are the providers
 // the user already pays for. Rent and Buy step down. Free is treated as the

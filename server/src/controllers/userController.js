@@ -35,6 +35,12 @@ export async function updateMe(req, res, next) {
       req.user.username = trimmed;
     }
 
+    if (req.body.region !== undefined) {
+      // Explicit null clears the field, falling the client back to its
+      // localStorage / DEFAULT_REGION resolution chain.
+      req.user.region = req.body.region === null ? null : String(req.body.region).toUpperCase();
+    }
+
     await req.user.save();
     res.json({ user: safeUser(req.user) });
   } catch (err) {
