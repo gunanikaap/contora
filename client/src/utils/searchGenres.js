@@ -95,8 +95,9 @@ export const SEARCH_GENRES = [
 ];
 
 export const ALL_CATEGORIES = [
-  { value: 'movie', label: 'Films' },
-  { value: 'tv',    label: 'Series' },
-  { value: 'anime', label: 'Anime' },
-  { value: 'book',  label: 'Books' },
+  { value: 'movie',  label: 'Films' },
+  { value: 'tv',     label: 'Series' },
+  { value: 'anime',  label: 'Anime' },
+  { value: 'book',   label: 'Books' },
+  { value: 'person', label: 'People' },
 ];

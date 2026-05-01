@@ -4,11 +4,13 @@ import { moviesApi } from '../api/movies.js';
 import { tvApi } from '../api/tv.js';
 import { animeApi } from '../api/anime.js';
 import { booksApi } from '../api/books.js';
+import { personApi } from '../api/person.js';
 import Input from '../components/ui/Input.jsx';
 import Button from '../components/ui/Button.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import StarRating from '../components/ui/StarRating.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
+import PersonCard from '../components/PersonCard.jsx';
 import { TYPE_COLORS } from '../utils/typeColors.js';
 import { SEARCH_GENRES, ALL_CATEGORIES } from '../utils/searchGenres.js';
 
@@ -21,10 +23,11 @@ const MIN_QUERY_LENGTH = 2;
 // (q, page, config) — preserved as-is here; the abort-signal-drop noted
 // during Step 1 review is filed as separate polish.
 const API_BY_TYPE = {
-  movie: (q, signal) => moviesApi.search(q, 1, { signal }),
-  tv:    (q, signal) => tvApi.search(q, 1, { signal }),
-  anime: (q, signal) => animeApi.search(q, 1, { signal }),
-  book:  (q, signal) => booksApi.search(q, 1, { signal }),
+  movie:  (q, signal) => moviesApi.search(q, 1, { signal }),
+  tv:     (q, signal) => tvApi.search(q, 1, { signal }),
+  anime:  (q, signal) => animeApi.search(q, 1, { signal }),
+  book:   (q, signal) => booksApi.search(q, 1, { signal }),
+  person: (q, signal) => personApi.search(q, 1, { signal }),
 };
 
 function extractByType(workType, res) {
@@ -246,7 +249,7 @@ function GenreDropdown({ selectedGenre, onSelect }) {
   );
 }
 
-const EMPTY_RESULTS = { movie: [], tv: [], anime: [], book: [] };
+const EMPTY_RESULTS = { movie: [], tv: [], anime: [], book: [], person: [] };
 
 export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -298,7 +301,7 @@ export default function Search() {
       fetchTypes.map((workType) => API_BY_TYPE[workType](trimmed, signal))
     ).then((settled) => {
       if (lastQueryRef.current !== trimmed) return;
-      const next = { movie: [], tv: [], anime: [], book: [] };
+      const next = { movie: [], tv: [], anime: [], book: [], person: [] };
       const failed = [];
       settled.forEach((result, i) => {
         const workType = fetchTypes[i];
@@ -470,9 +473,11 @@ export default function Search() {
             </p>
           )}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5">
-            {interleavedResults.map((item) => (
-              <SearchCard key={`${item.workType}:${item.id}`} item={item} />
-            ))}
+            {interleavedResults.map((item) =>
+              item.workType === 'person'
+                ? <PersonCard key={`person:${item.id}`} person={item} />
+                : <SearchCard key={`${item.workType}:${item.id}`} item={item} />
+            )}
           </div>
         </>
       )}

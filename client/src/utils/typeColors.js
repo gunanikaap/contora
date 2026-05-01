@@ -11,8 +11,12 @@
 // 30% via 8-digit hex, or convert to rgba) when applying.
 
 export const TYPE_COLORS = {
-  movie: { pill: '#A98CE6', pillBg: 'rgba(169, 140, 230, 0.15)', border: '#A98CE6' },
-  tv:    { pill: '#6BE6D9', pillBg: 'rgba(107, 230, 217, 0.12)', border: '#6BE6D9' },
-  anime: { pill: '#D9A8E6', pillBg: 'rgba(217, 168, 230, 0.12)', border: '#D9A8E6' },
-  book:  { pill: '#E6D19A', pillBg: 'rgba(230, 209, 154, 0.10)', border: '#E6D19A' },
+  movie:  { pill: '#A98CE6', pillBg: 'rgba(169, 140, 230, 0.15)', border: '#A98CE6' },
+  tv:     { pill: '#6BE6D9', pillBg: 'rgba(107, 230, 217, 0.12)', border: '#6BE6D9' },
+  anime:  { pill: '#D9A8E6', pillBg: 'rgba(217, 168, 230, 0.12)', border: '#D9A8E6' },
+  book:   { pill: '#E6D19A', pillBg: 'rgba(230, 209, 154, 0.10)', border: '#E6D19A' },
+  // Person tone — warm coral, distinct from anime's cooler pink-violet and
+  // book's yellow. Used by the People category chip on the Search page;
+  // ChipType doesn't render person pills (PersonCard has its own layout).
+  person: { pill: '#E6B89A', pillBg: 'rgba(230, 184, 154, 0.12)', border: '#E6B89A' },
 };

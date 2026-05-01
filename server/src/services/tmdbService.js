@@ -255,6 +255,11 @@ class TmdbService {
     return this._get('/search/tv', { query, page });
   }
 
+  searchPerson(query, page = 1) {
+    // Intentionally uncached — per-user queries.
+    return this._get('/search/person', { query, page });
+  }
+
   async getTvByGenre(genreId, page = 1) {
     const key = `byGenre:tv:${genreId}:${page}`;
     const cached = cache.get(key);
