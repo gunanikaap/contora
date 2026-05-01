@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+import { useSubscriptionFilter } from '../hooks/useSubscriptionFilter.js';
 import { worksApi } from '../api/works.js';
-import { moviesApi } from '../api/movies.js';
-import { tvApi } from '../api/tv.js';
 import { shareApi } from '../api/share.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
@@ -14,7 +13,6 @@ import WorkCard from '../components/WorkCard.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 import { consumeLabel } from '../utils/consumeLabel.js';
 import { RUNTIME_BUCKETS } from '../utils/runtime.js';
-import { resolveRegion } from '../utils/regions.js';
 
 const VALID_WORK_TYPES = ['movie', 'tv', 'anime', 'book'];
 
@@ -37,29 +35,6 @@ function detailsPath(entry) {
   if (wt === 'anime') return `/anime/${id}`;
   if (wt === 'tv') return `/tv/${id}`;
   return `/movies/${id}`;
-}
-
-// Books and anime fail the filter — we don't have reliable streaming-
-// provider data for either (Google Books has no provider concept; Jikan's
-// streaming data is unreliable). The filter label is "Available on my
-// subscriptions" — pretending we know they're available would be a worse
-// lie than excluding them. Strict interpretation: when the filter is on,
-// only TMDB-backed media (movie/tv) we can verify shows up.
-//
-// For movie/TV: an entry passes when any of its `flatrate` providers in
-// the user's region intersects the user's subscribed providers.
-// `undefined` from the cache means "fetch in flight" — keep the entry
-// visible to avoid a flash of empty; `null` means "fetch errored" —
-// fail safe (treat as no match).
-function entryMatchesSubscription(entry, providersCache, subscribedIds, region) {
-  const wt = entryWorkType(entry);
-  if (wt === 'book' || wt === 'anime') return false;
-  const id = entryId(entry);
-  const providers = providersCache.get(`${wt}:${id}`);
-  if (providers === undefined) return true;
-  if (providers === null) return false;
-  const flatrate = providers?.[region]?.flatrate ?? [];
-  return flatrate.some((p) => subscribedIds.has(p.provider_id));
 }
 
 // Inline Lucide Wand2 icon. Path data lifted from lucide-icons (MIT-
@@ -96,8 +71,6 @@ export default function Watchlist() {
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('all');
   const [runtimeFilter, setRuntimeFilter] = useState('any');
-  const [subFilter, setSubFilter] = useState(false);
-  const [subFilterLoading, setSubFilterLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [busyKeys, setBusyKeys] = useState(new Set());
@@ -106,17 +79,18 @@ export default function Watchlist() {
   const [modalBusy, setModalBusy] = useState(false);
   const navigate = useNavigate();
 
-  // Per-mount cache of region-keyed providers objects, keyed by
-  // `${workType}:${workId}`. Toggling the subscription filter on after
-  // the first fetch is instant within a page mount; after navigation away
-  // the cache is discarded (the server cache absorbs most of the cost on
-  // the next visit anyway — see tmdbService.getWatchProviders cache).
-  const providersCacheRef = useRef(new Map());
-
-  // Bumped after each fetch batch completes so the visibleBySubscription
-  // useMemo re-evaluates. Without this, mutating the ref's Map wouldn't
-  // be visible to React's dependency tracking.
-  const [providersTick, setProvidersTick] = useState(0);
+  // Subscription filter is a shared, page-spanning concern — owned by the
+  // useSubscriptionFilter hook (provider cache + filter boolean +
+  // localStorage persistence + cross-mount sync). Keeps Home / per-type
+  // home pages and Watchlist on a single source of truth.
+  const {
+    subFilter,
+    setSubFilter,
+    subFilterLoading,
+    ensureFetched,
+    filterItems,
+    hasNoSubscriptions,
+  } = useSubscriptionFilter();
 
   const watchlistShareUrl = user?.watchlistShareToken
     ? `${window.location.origin}/share/watchlist/${user.watchlistShareToken}`
@@ -146,55 +120,16 @@ export default function Watchlist() {
     load();
   }, [load]);
 
-  // Provider lookup batch. Fires when the user turns the subscription
-  // filter on, but only for movie/TV entries we don't already have
-  // cached. Books and anime are skipped entirely (carve-out per the
-  // inspection decisions). Promise.allSettled so a single failed lookup
-  // doesn't blank the whole filter.
+  // Populate the shared provider cache for any movie/TV entries the
+  // hook hasn't seen yet. Each entry already carries its own workType,
+  // so the defaultWorkType arg below is unused for watchlist items —
+  // it's there for the Home/MoviesHome/TVHome consumers that pass
+  // raw TMDB items without workType pre-tagged.
   useEffect(() => {
-    if (!subFilter) return undefined;
-    if (entries.length === 0) return undefined;
-
-    const cache = providersCacheRef.current;
-    const toFetch = entries.filter((entry) => {
-      const wt = entryWorkType(entry);
-      if (wt !== 'movie' && wt !== 'tv') return false;
-      return !cache.has(`${wt}:${entryId(entry)}`);
-    });
-
-    if (toFetch.length === 0) return undefined;
-
-    let cancelled = false;
-    setSubFilterLoading(true);
-
-    const fetches = toFetch.map((entry) => {
-      const wt = entryWorkType(entry);
-      const id = entryId(entry);
-      const apiCall = wt === 'movie'
-        ? moviesApi.getProviders(id)
-        : tvApi.getProviders(id);
-      return apiCall
-        .then((res) => ({ key: `${wt}:${id}`, providers: res.data?.results ?? {} }))
-        .catch((err) => {
-          if (err?.name === 'CanceledError') return null;
-          // Cache null so we don't retry within this mount; the filter
-          // helper treats null as "no match" (fail safe).
-          return { key: `${wt}:${id}`, providers: null };
-        });
-    });
-
-    Promise.allSettled(fetches).then((settled) => {
-      if (cancelled) return;
-      for (const result of settled) {
-        if (result.status !== 'fulfilled' || !result.value) continue;
-        cache.set(result.value.key, result.value.providers);
-      }
-      setProvidersTick((t) => t + 1);
-      setSubFilterLoading(false);
-    });
-
-    return () => { cancelled = true; };
-  }, [subFilter, entries]);
+    if (subFilter && entries.length > 0) {
+      ensureFetched(entries, 'movie');
+    }
+  }, [subFilter, entries, ensureFetched]);
 
   function openPrompt(entry) {
     setPromptEntry(entry);
@@ -252,27 +187,10 @@ export default function Watchlist() {
     activeBucket.test(e.movieSnapshot?.runtime ?? null)
   );
 
-  const subscribedProviderIds = useMemo(
-    () => new Set((user?.streamingSubscriptions ?? []).map((s) => s.providerId)),
-    [user?.streamingSubscriptions]
-  );
-
-  const region = resolveRegion(user);
-
   const visibleBySubscription = useMemo(() => {
     if (!subFilter) return visibleByRuntime;
-    return visibleByRuntime.filter((entry) =>
-      entryMatchesSubscription(
-        entry,
-        providersCacheRef.current,
-        subscribedProviderIds,
-        region
-      )
-    );
-    // providersTick forces re-evaluation when the cache fills after a
-    // fetch batch — without it the filter would be stuck on first render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subFilter, visibleByRuntime, subscribedProviderIds, region, providersTick]);
+    return filterItems(visibleByRuntime, 'movie');
+  }, [subFilter, visibleByRuntime, filterItems]);
 
   const pickable = visibleBySubscription.filter((e) => VALID_WORK_TYPES.includes(entryWorkType(e)));
 
@@ -373,7 +291,7 @@ export default function Watchlist() {
                   Available on my subscriptions
                 </span>
               </label>
-              {subFilter && subscribedProviderIds.size === 0 && (
+              {subFilter && hasNoSubscriptions && (
                 <p className="text-[12px] text-prose-tertiary font-body italic">
                   You haven&rsquo;t set any subscriptions yet.{' '}
                   <Link
@@ -438,7 +356,7 @@ export default function Watchlist() {
         && visibleByRuntime.length > 0
         && visibleBySubscription.length === 0
         && subFilter
-        && subscribedProviderIds.size > 0
+        && !hasNoSubscriptions
         && !subFilterLoading && (
         <p className="text-prose-tertiary font-body italic text-center py-16">
           Nothing in your watchlist is on your current subscriptions.
