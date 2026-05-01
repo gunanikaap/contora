@@ -14,11 +14,14 @@ import {
 } from 'lucide-react';
 import { recommendApi } from '../api/recommend.js';
 import { weatherToMood } from '../utils/weatherMood.js';
+import { useAuth } from '../hooks/useAuth.js';
+import { useSubscriptionFilter } from '../hooks/useSubscriptionFilter.js';
 import Button from '../components/ui/Button.jsx';
 import Card from '../components/ui/Card.jsx';
 import ChipType from '../components/ui/ChipType.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import StarRating from '../components/ui/StarRating.jsx';
+import SubscriptionFilterCheckbox from '../components/SubscriptionFilterCheckbox.jsx';
 import SurpriseCompare from '../components/SurpriseCompare.jsx';
 
 const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
@@ -145,11 +148,33 @@ export default function Surprise() {
   // a newer pick.
   const abortRef = useRef(null);
 
+  const { user } = useAuth();
+  const { subFilter, ensureFetched, filterItems, hasNoSubscriptions } = useSubscriptionFilter();
+
   useEffect(() => {
     return () => {
       if (abortRef.current) abortRef.current.abort();
     };
   }, []);
+
+  // Populate the shared provider cache for the recommender pool when the
+  // filter is on. Anime and book types have no provider concept and are
+  // skipped here (the hook would short-circuit anyway, but gating at the
+  // call site makes the intent explicit).
+  useEffect(() => {
+    if (!subFilter) return;
+    if (items.length === 0) return;
+    if (selectedType !== 'movie' && selectedType !== 'tv') return;
+    ensureFetched(items, selectedType);
+  }, [subFilter, items, selectedType, ensureFetched]);
+
+  // When the filter flips, the pool size changes — rerollIndex could
+  // point past the end of the new pool. Reset to 0. Side effect: the
+  // user gets a fresh pick when toggling the filter, which is the right
+  // UX outcome ("filter changed, here's a different suggestion").
+  useEffect(() => {
+    setRerollIndex(0);
+  }, [subFilter]);
 
   function resetToMood() {
     setScreen('mood');
@@ -366,7 +391,13 @@ export default function Surprise() {
 
   // ─── Screen 3: single result + reroll ───────────────────────────────────
   const singularType = typeSingularFor(selectedType);
-  const current = items[rerollIndex] ?? null;
+  // pool: when filter is on AND the current type is filterable (movie/tv),
+  // narrow the recommender pool to entries on the user's subscriptions.
+  // Anime/book bypass the filter — they have no provider concept.
+  const pool = (subFilter && (selectedType === 'movie' || selectedType === 'tv'))
+    ? filterItems(items, selectedType)
+    : items;
+  const current = pool[rerollIndex] ?? null;
 
   return (
     <div className={containerCls}>
@@ -386,6 +417,16 @@ export default function Surprise() {
           ← Back to types
         </button>
       </div>
+
+      {/* Subscription filter — gated on logged-in (logged-out users have
+          no subscriptions to filter against) and on filterable types
+          (anime/book have no provider concept; matches the AnimeHome/
+          BooksHome carve-out). */}
+      {user && (selectedType === 'movie' || selectedType === 'tv') && (
+        <div className="mb-6">
+          <SubscriptionFilterCheckbox />
+        </div>
+      )}
 
       <section className="mb-8 md:mb-10 text-center">
         <h1 className="font-display font-light text-[28px] md:text-[36px] tracking-[-0.01em] text-prose-primary leading-[1.15]">
@@ -412,12 +453,31 @@ export default function Surprise() {
         </div>
       )}
 
-      {!loading && !error && items.length === 0 && (
+      {!loading && !error && pool.length === 0 && (
         <div className="text-center py-20 space-y-6">
-          <p className="text-prose-secondary font-body italic max-w-[480px] mx-auto">
-            Nothing in the archive quite fits {moodLabel} and {singularType} together. Try
-            a different type, or a different mood.
-          </p>
+          {subFilter
+            && hasNoSubscriptions
+            && (selectedType === 'movie' || selectedType === 'tv') ? (
+            <p className="text-prose-secondary font-body italic max-w-[480px] mx-auto">
+              You haven&rsquo;t set any subscriptions yet.{' '}
+              <Link
+                to="/profile"
+                className="text-lavender hover:text-lavender-hover transition-colors duration-200"
+              >
+                Set them in Profile
+              </Link>{' '}
+              to filter, or try anime or books.
+            </p>
+          ) : subFilter && (selectedType === 'movie' || selectedType === 'tv') ? (
+            <p className="text-prose-secondary font-body italic max-w-[480px] mx-auto">
+              Nothing on your subscriptions matches this mood. Try another type or a different mood.
+            </p>
+          ) : (
+            <p className="text-prose-secondary font-body italic max-w-[480px] mx-auto">
+              Nothing in the archive quite fits {moodLabel} and {singularType} together. Try
+              a different type, or a different mood.
+            </p>
+          )}
           <div className="flex gap-3 justify-center flex-wrap">
             <Button variant="primary" size="md" onClick={handleBackToTypes}>
               Pick another type
@@ -437,8 +497,8 @@ export default function Surprise() {
               variant="primary"
               size="md"
               onClick={handleReroll}
-              disabled={items.length <= 1}
-              title={items.length <= 1 ? 'Only one match for this combination' : undefined}
+              disabled={pool.length <= 1}
+              title={pool.length <= 1 ? 'Only one match for this combination' : undefined}
             >
               Show me another {singularType}
             </Button>
