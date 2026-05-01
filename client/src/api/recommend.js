@@ -1,8 +1,8 @@
 import apiClient from './client.js';
 
 export const recommendApi = {
-  getRecommendation({ mood, workType }, config = {}) {
-    return apiClient.post('/recommend', { mood, workType }, config);
+  getRecommendation({ mood, workType, subFilter = false }, config = {}) {
+    return apiClient.post('/recommend', { mood, workType, subFilter }, config);
   },
 
   getComparisonPool(workType, config = {}) {

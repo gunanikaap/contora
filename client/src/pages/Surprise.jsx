@@ -149,32 +149,13 @@ export default function Surprise() {
   const abortRef = useRef(null);
 
   const { user } = useAuth();
-  const { subFilter, ensureFetched, filterItems, hasNoSubscriptions } = useSubscriptionFilter();
+  const { subFilter, hasNoSubscriptions } = useSubscriptionFilter();
 
   useEffect(() => {
     return () => {
       if (abortRef.current) abortRef.current.abort();
     };
   }, []);
-
-  // Populate the shared provider cache for the recommender pool when the
-  // filter is on. Anime and book types have no provider concept and are
-  // skipped here (the hook would short-circuit anyway, but gating at the
-  // call site makes the intent explicit).
-  useEffect(() => {
-    if (!subFilter) return;
-    if (items.length === 0) return;
-    if (selectedType !== 'movie' && selectedType !== 'tv') return;
-    ensureFetched(items, selectedType);
-  }, [subFilter, items, selectedType, ensureFetched]);
-
-  // When the filter flips, the pool size changes — rerollIndex could
-  // point past the end of the new pool. Reset to 0. Side effect: the
-  // user gets a fresh pick when toggling the filter, which is the right
-  // UX outcome ("filter changed, here's a different suggestion").
-  useEffect(() => {
-    setRerollIndex(0);
-  }, [subFilter]);
 
   function resetToMood() {
     setScreen('mood');
@@ -216,7 +197,7 @@ export default function Surprise() {
     setRerollIndex(0);
     try {
       const res = await recommendApi.getRecommendation(
-        { mood, workType },
+        { mood, workType, subFilter },
         { signal }
       );
       const raw = Array.isArray(res.data?.items) ? res.data.items : [];
@@ -367,6 +348,25 @@ export default function Surprise() {
             {' '}mood. What are you after?
           </h1>
         </section>
+
+        {/* Subscription filter — set here so the recommender call (fired
+            on type pick) sees the right value. The boolean is a shared
+            singleton via useSubscriptionFilter, so toggling it here is
+            visible on Watchlist, Home, etc. on the next visit too.
+            Anime and books bypass the filter server-side; the inline
+            note tells the user upfront so the type pick isn't a surprise. */}
+        {user && (
+          <div className="mb-8 flex flex-col items-center gap-2">
+            <SubscriptionFilterCheckbox />
+            {subFilter && (
+              <p className="text-[12px] text-prose-muted font-body italic max-w-[480px] text-center">
+                Subscription filter doesn&rsquo;t apply to anime and books &mdash;
+                they&rsquo;ll show all available picks.
+              </p>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-5">
           {TYPES.map((t) => (
             <Card
@@ -391,13 +391,9 @@ export default function Surprise() {
 
   // ─── Screen 3: single result + reroll ───────────────────────────────────
   const singularType = typeSingularFor(selectedType);
-  // pool: when filter is on AND the current type is filterable (movie/tv),
-  // narrow the recommender pool to entries on the user's subscriptions.
-  // Anime/book bypass the filter — they have no provider concept.
-  const pool = (subFilter && (selectedType === 'movie' || selectedType === 'tv'))
-    ? filterItems(items, selectedType)
-    : items;
-  const current = pool[rerollIndex] ?? null;
+  // Backend pre-filters the pool when subFilter is on (Phase A); items is
+  // already the right pool for this user, type, and filter state.
+  const current = items[rerollIndex] ?? null;
 
   return (
     <div className={containerCls}>
@@ -417,16 +413,6 @@ export default function Surprise() {
           ← Back to types
         </button>
       </div>
-
-      {/* Subscription filter — gated on logged-in (logged-out users have
-          no subscriptions to filter against) and on filterable types
-          (anime/book have no provider concept; matches the AnimeHome/
-          BooksHome carve-out). */}
-      {user && (selectedType === 'movie' || selectedType === 'tv') && (
-        <div className="mb-6">
-          <SubscriptionFilterCheckbox />
-        </div>
-      )}
 
       <section className="mb-8 md:mb-10 text-center">
         <h1 className="font-display font-light text-[28px] md:text-[36px] tracking-[-0.01em] text-prose-primary leading-[1.15]">
@@ -453,7 +439,7 @@ export default function Surprise() {
         </div>
       )}
 
-      {!loading && !error && pool.length === 0 && (
+      {!loading && !error && items.length === 0 && (
         <div className="text-center py-20 space-y-6">
           {subFilter
             && hasNoSubscriptions
@@ -497,8 +483,8 @@ export default function Surprise() {
               variant="primary"
               size="md"
               onClick={handleReroll}
-              disabled={pool.length <= 1}
-              title={pool.length <= 1 ? 'Only one match for this combination' : undefined}
+              disabled={items.length <= 1}
+              title={items.length <= 1 ? 'Only one match for this combination' : undefined}
             >
               Show me another {singularType}
             </Button>
