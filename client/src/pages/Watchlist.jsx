@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { worksApi } from '../api/works.js';
+import { moviesApi } from '../api/movies.js';
+import { tvApi } from '../api/tv.js';
 import { shareApi } from '../api/share.js';
 import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
@@ -12,6 +14,7 @@ import WorkCard from '../components/WorkCard.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
 import { consumeLabel } from '../utils/consumeLabel.js';
 import { RUNTIME_BUCKETS } from '../utils/runtime.js';
+import { resolveRegion } from '../utils/regions.js';
 
 const VALID_WORK_TYPES = ['movie', 'tv', 'anime', 'book'];
 
@@ -34,6 +37,29 @@ function detailsPath(entry) {
   if (wt === 'anime') return `/anime/${id}`;
   if (wt === 'tv') return `/tv/${id}`;
   return `/movies/${id}`;
+}
+
+// Books and anime fail the filter — we don't have reliable streaming-
+// provider data for either (Google Books has no provider concept; Jikan's
+// streaming data is unreliable). The filter label is "Available on my
+// subscriptions" — pretending we know they're available would be a worse
+// lie than excluding them. Strict interpretation: when the filter is on,
+// only TMDB-backed media (movie/tv) we can verify shows up.
+//
+// For movie/TV: an entry passes when any of its `flatrate` providers in
+// the user's region intersects the user's subscribed providers.
+// `undefined` from the cache means "fetch in flight" — keep the entry
+// visible to avoid a flash of empty; `null` means "fetch errored" —
+// fail safe (treat as no match).
+function entryMatchesSubscription(entry, providersCache, subscribedIds, region) {
+  const wt = entryWorkType(entry);
+  if (wt === 'book' || wt === 'anime') return false;
+  const id = entryId(entry);
+  const providers = providersCache.get(`${wt}:${id}`);
+  if (providers === undefined) return true;
+  if (providers === null) return false;
+  const flatrate = providers?.[region]?.flatrate ?? [];
+  return flatrate.some((p) => subscribedIds.has(p.provider_id));
 }
 
 // Inline Lucide Wand2 icon. Path data lifted from lucide-icons (MIT-
@@ -70,6 +96,8 @@ export default function Watchlist() {
   const [entries, setEntries] = useState([]);
   const [filter, setFilter] = useState('all');
   const [runtimeFilter, setRuntimeFilter] = useState('any');
+  const [subFilter, setSubFilter] = useState(false);
+  const [subFilterLoading, setSubFilterLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [busyKeys, setBusyKeys] = useState(new Set());
@@ -77,6 +105,18 @@ export default function Watchlist() {
   const [promptRating, setPromptRating] = useState(null);
   const [modalBusy, setModalBusy] = useState(false);
   const navigate = useNavigate();
+
+  // Per-mount cache of region-keyed providers objects, keyed by
+  // `${workType}:${workId}`. Toggling the subscription filter on after
+  // the first fetch is instant within a page mount; after navigation away
+  // the cache is discarded (the server cache absorbs most of the cost on
+  // the next visit anyway — see tmdbService.getWatchProviders cache).
+  const providersCacheRef = useRef(new Map());
+
+  // Bumped after each fetch batch completes so the visibleBySubscription
+  // useMemo re-evaluates. Without this, mutating the ref's Map wouldn't
+  // be visible to React's dependency tracking.
+  const [providersTick, setProvidersTick] = useState(0);
 
   const watchlistShareUrl = user?.watchlistShareToken
     ? `${window.location.origin}/share/watchlist/${user.watchlistShareToken}`
@@ -105,6 +145,56 @@ export default function Watchlist() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Provider lookup batch. Fires when the user turns the subscription
+  // filter on, but only for movie/TV entries we don't already have
+  // cached. Books and anime are skipped entirely (carve-out per the
+  // inspection decisions). Promise.allSettled so a single failed lookup
+  // doesn't blank the whole filter.
+  useEffect(() => {
+    if (!subFilter) return undefined;
+    if (entries.length === 0) return undefined;
+
+    const cache = providersCacheRef.current;
+    const toFetch = entries.filter((entry) => {
+      const wt = entryWorkType(entry);
+      if (wt !== 'movie' && wt !== 'tv') return false;
+      return !cache.has(`${wt}:${entryId(entry)}`);
+    });
+
+    if (toFetch.length === 0) return undefined;
+
+    let cancelled = false;
+    setSubFilterLoading(true);
+
+    const fetches = toFetch.map((entry) => {
+      const wt = entryWorkType(entry);
+      const id = entryId(entry);
+      const apiCall = wt === 'movie'
+        ? moviesApi.getProviders(id)
+        : tvApi.getProviders(id);
+      return apiCall
+        .then((res) => ({ key: `${wt}:${id}`, providers: res.data?.results ?? {} }))
+        .catch((err) => {
+          if (err?.name === 'CanceledError') return null;
+          // Cache null so we don't retry within this mount; the filter
+          // helper treats null as "no match" (fail safe).
+          return { key: `${wt}:${id}`, providers: null };
+        });
+    });
+
+    Promise.allSettled(fetches).then((settled) => {
+      if (cancelled) return;
+      for (const result of settled) {
+        if (result.status !== 'fulfilled' || !result.value) continue;
+        cache.set(result.value.key, result.value.providers);
+      }
+      setProvidersTick((t) => t + 1);
+      setSubFilterLoading(false);
+    });
+
+    return () => { cancelled = true; };
+  }, [subFilter, entries]);
 
   function openPrompt(entry) {
     setPromptEntry(entry);
@@ -162,7 +252,29 @@ export default function Watchlist() {
     activeBucket.test(e.movieSnapshot?.runtime ?? null)
   );
 
-  const pickable = visibleByRuntime.filter((e) => VALID_WORK_TYPES.includes(entryWorkType(e)));
+  const subscribedProviderIds = useMemo(
+    () => new Set((user?.streamingSubscriptions ?? []).map((s) => s.providerId)),
+    [user?.streamingSubscriptions]
+  );
+
+  const region = resolveRegion(user);
+
+  const visibleBySubscription = useMemo(() => {
+    if (!subFilter) return visibleByRuntime;
+    return visibleByRuntime.filter((entry) =>
+      entryMatchesSubscription(
+        entry,
+        providersCacheRef.current,
+        subscribedProviderIds,
+        region
+      )
+    );
+    // providersTick forces re-evaluation when the cache fills after a
+    // fetch batch — without it the filter would be stuck on first render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subFilter, visibleByRuntime, subscribedProviderIds, region, providersTick]);
+
+  const pickable = visibleBySubscription.filter((e) => VALID_WORK_TYPES.includes(entryWorkType(e)));
 
   function handleSurprise() {
     if (pickable.length === 0) return;
@@ -249,6 +361,31 @@ export default function Watchlist() {
                 Movie = film length · TV/Anime = one episode · Book = reading time
               </span>
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={subFilter}
+                  onChange={(e) => setSubFilter(e.target.checked)}
+                  className="w-4 h-4 accent-lavender"
+                />
+                <span className="text-[13px] text-prose-secondary font-body">
+                  Available on my subscriptions
+                </span>
+              </label>
+              {subFilter && subscribedProviderIds.size === 0 && (
+                <p className="text-[12px] text-prose-tertiary font-body italic">
+                  You haven&rsquo;t set any subscriptions yet.{' '}
+                  <Link
+                    to="/profile"
+                    className="text-lavender hover:text-lavender-hover transition-colors duration-200"
+                  >
+                    Set them in Profile
+                  </Link>{' '}
+                  to filter by what you can stream.
+                </p>
+              )}
+            </div>
           </div>
         )}
       </header>
@@ -296,52 +433,76 @@ export default function Watchlist() {
         </p>
       )}
 
-      {!loading && !error && visibleByRuntime.length > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 md:gap-6">
-          {visibleByRuntime.map((entry) => {
-            const wt = entryWorkType(entry);
-            const key = entryKey(entry);
-            const busy = busyKeys.has(key);
-            // Adapter: reshape the watchlist entry's snake_case-ish snapshot
-            // into WorkCard's flat `item` shape. resolvePosterSrc keeps
-            // provider-specific URL handling (TMDB w500 vs Google Books vs
-            // MAL) inside one place. vote_average is null because the
-            // snapshot doesn't carry rating data — WorkCard hides the star
-            // row when rating is null.
-            const cardItem = {
-              id: entryId(entry),
-              workType: wt,
-              title: entry.movieSnapshot?.title ?? '',
-              poster_url: resolvePosterSrc(entry.movieSnapshot?.posterPath),
-              release_date: entry.movieSnapshot?.releaseDate ?? null,
-              vote_average: null,
-            };
-            return (
-              <div key={key} className="flex flex-col gap-3">
-                <WorkCard item={cardItem} workType={wt} />
-                <div className="flex flex-col gap-2">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => openPrompt(entry)}
-                    disabled={busy}
-                    className="w-full"
-                  >
-                    {consumeLabel(wt).addLabel}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleRemove(entry)}
-                    disabled={busy}
-                    className="w-full"
-                  >
-                    Remove
-                  </Button>
+      {!loading
+        && !error
+        && visibleByRuntime.length > 0
+        && visibleBySubscription.length === 0
+        && subFilter
+        && subscribedProviderIds.size > 0
+        && !subFilterLoading && (
+        <p className="text-prose-tertiary font-body italic text-center py-16">
+          Nothing in your watchlist is on your current subscriptions.
+        </p>
+      )}
+
+      {!loading && !error && visibleByRuntime.length > 0 && (visibleBySubscription.length > 0 || subFilterLoading) && (
+        <div className="relative">
+          <div className={`grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 md:gap-6 ${subFilterLoading ? 'opacity-50 pointer-events-none' : ''}`}>
+            {visibleBySubscription.map((entry) => {
+              const wt = entryWorkType(entry);
+              const key = entryKey(entry);
+              const busy = busyKeys.has(key);
+              // Adapter: reshape the watchlist entry's snake_case-ish snapshot
+              // into WorkCard's flat `item` shape. resolvePosterSrc keeps
+              // provider-specific URL handling (TMDB w500 vs Google Books vs
+              // MAL) inside one place. vote_average is null because the
+              // snapshot doesn't carry rating data — WorkCard hides the star
+              // row when rating is null.
+              const cardItem = {
+                id: entryId(entry),
+                workType: wt,
+                title: entry.movieSnapshot?.title ?? '',
+                poster_url: resolvePosterSrc(entry.movieSnapshot?.posterPath),
+                release_date: entry.movieSnapshot?.releaseDate ?? null,
+                vote_average: null,
+              };
+              return (
+                <div key={key} className="flex flex-col gap-3">
+                  <WorkCard item={cardItem} workType={wt} />
+                  <div className="flex flex-col gap-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => openPrompt(entry)}
+                      disabled={busy}
+                      className="w-full"
+                    >
+                      {consumeLabel(wt).addLabel}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleRemove(entry)}
+                      disabled={busy}
+                      className="w-full"
+                    >
+                      Remove
+                    </Button>
+                  </div>
                 </div>
+              );
+            })}
+          </div>
+          {subFilterLoading && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="bg-bg-surface/90 border-[0.5px] border-border-subtle rounded-xl px-5 py-3 backdrop-blur-sm flex items-center gap-3 pointer-events-auto">
+                <Spinner size="sm" />
+                <span className="text-[13px] font-body text-prose-secondary">
+                  Checking your subscriptions&hellip;
+                </span>
               </div>
-            );
-          })}
+            </div>
+          )}
         </div>
       )}
 
