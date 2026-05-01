@@ -202,22 +202,70 @@ class TmdbService {
     return data;
   }
 
-  async discoverByGenres({ genreIds, page = 1, minVoteCount = 100, combine = 'and' }) {
+  async discoverByGenres({
+    genreIds,
+    page = 1,
+    minVoteCount = 100,
+    combine = 'and',
+    withWatchProviders,
+    watchRegion,
+  }) {
     // TMDB's with_genres uses ',' as AND (must have all listed genres) and
     // '|' as OR (must have any). Default 'and' preserves the curated mood-
     // map behavior; callers passing a wider list (e.g. user-prefs top
     // genres spanning diverse rating history) should pass combine: 'or'
     // to avoid the empty intersection.
+    //
+    // withWatchProviders + watchRegion are paired — TMDB silently ignores
+    // with_watch_providers without watch_region. We require both or
+    // neither; passing one alone is a no-op (caller's responsibility).
     const separator = combine === 'or' ? '|' : ',';
-    const key = `discover:${[...genreIds].sort().join(',')}:${separator}:${page}:${minVoteCount}`;
+    const key = `discover:${[...genreIds].sort().join(',')}:${separator}:${page}:${minVoteCount}:${withWatchProviders ?? '_'}:${watchRegion ?? '_'}`;
     const cached = cache.get(key);
     if (cached) return cached;
-    const data = await this._get('/discover/movie', {
+    const params = {
       with_genres: genreIds.join(separator),
       sort_by: 'popularity.desc',
       'vote_count.gte': minVoteCount,
       page,
-    });
+    };
+    if (withWatchProviders && watchRegion) {
+      params.with_watch_providers = withWatchProviders;
+      params.watch_region = watchRegion;
+    }
+    const data = await this._get('/discover/movie', params);
+    if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
+    return data;
+  }
+
+  // Mirror of discoverByGenres for TV — used by the mood recommender when
+  // we need both genre filtering AND optional with_watch_providers. The
+  // existing getTvByGenre takes a single genre id and no provider params,
+  // so it stays for callers that just want "TV by one genre"; the new
+  // method handles the multi-genre / provider-filtered cases.
+  async discoverTvByGenres({
+    genreIds,
+    page = 1,
+    minVoteCount = 100,
+    combine = 'and',
+    withWatchProviders,
+    watchRegion,
+  }) {
+    const separator = combine === 'or' ? '|' : ',';
+    const key = `discoverTvByGenres:${[...genreIds].sort().join(',')}:${separator}:${page}:${minVoteCount}:${withWatchProviders ?? '_'}:${watchRegion ?? '_'}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const params = {
+      with_genres: genreIds.join(separator),
+      sort_by: 'popularity.desc',
+      'vote_count.gte': minVoteCount,
+      page,
+    };
+    if (withWatchProviders && watchRegion) {
+      params.with_watch_providers = withWatchProviders;
+      params.watch_region = watchRegion;
+    }
+    const data = await this._get('/discover/tv', params);
     if (data?.results?.length > 0) cache.set(key, data, TTL_30_MIN);
     return data;
   }

@@ -10,6 +10,7 @@ import booksService from '../services/booksService.js';
 import userTasteService from '../services/userTasteService.js';
 
 const TARGET_RESULTS = 20;
+const POOL_SIZE_FILTERED = 30;
 const PER_PROVIDER_FETCH = 20;
 const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p/w500';
 
@@ -49,7 +50,7 @@ async function getUserEngagedMovieIds(userId) {
 // the intersection step is a no-op (mood-only behavior, same as before).
 // ───────────────────────────────────────────────────────────────
 
-async function fetchMovieCandidates(moodEntry, userId, prefs) {
+async function fetchMovieCandidates(moodEntry, userId, prefs, options = {}) {
   const moodGenres = moodEntry.movieGenreIds;
   if (!moodGenres || moodGenres.length === 0) return [];
 
@@ -57,14 +58,39 @@ async function fetchMovieCandidates(moodEntry, userId, prefs) {
   const intersection = moodGenres.filter((id) => userGenres.includes(id));
   const targetGenreIds = intersection.length > 0 ? intersection : moodGenres;
 
-  const [data, engagedIds] = await Promise.all([
-    tmdbService.discoverByGenres({ genreIds: targetGenreIds, page: 1 }),
+  // Multi-page fan-out for the filtered case — TMDB's with_watch_providers
+  // narrows the result space, so a single page often comes back with too
+  // few mood-matching streamables. pages defaults to 1 for parity with the
+  // previous unfiltered behavior.
+  const { watchProviderParam = null, watchRegion = null, pages = 1 } = options;
+
+  const fetches = Array.from({ length: pages }, (_, i) =>
+    tmdbService.discoverByGenres({
+      genreIds: targetGenreIds,
+      page: i + 1,
+      withWatchProviders: watchProviderParam,
+      watchRegion: watchProviderParam ? watchRegion : null,
+    })
+  );
+  const [settled, engagedIds] = await Promise.all([
+    Promise.allSettled(fetches),
     getUserEngagedMovieIds(userId),
   ]);
-  const raw = data.results ?? [];
-  return raw
-    .filter((m) => !engagedIds.has(m.id))
-    .slice(0, PER_PROVIDER_FETCH)
+
+  const merged = [];
+  const seen = new Set();
+  for (const result of settled) {
+    if (result.status !== 'fulfilled') continue;
+    for (const m of (result.value?.results ?? [])) {
+      if (seen.has(m.id)) continue;
+      if (engagedIds.has(m.id)) continue;
+      seen.add(m.id);
+      merged.push(m);
+    }
+  }
+
+  return merged
+    .slice(0, PER_PROVIDER_FETCH * pages)
     .map((m) => ({
       workId: String(m.id),
       workType: 'movie',
@@ -75,7 +101,7 @@ async function fetchMovieCandidates(moodEntry, userId, prefs) {
     }));
 }
 
-async function fetchTvCandidates(moodEntry, _userId, prefs) {
+async function fetchTvCandidates(moodEntry, _userId, prefs, options = {}) {
   const moodGenres = moodEntry.tvGenreIds;
   if (!moodGenres || moodGenres.length === 0) return [];
 
@@ -83,18 +109,44 @@ async function fetchTvCandidates(moodEntry, _userId, prefs) {
   const intersection = moodGenres.filter((id) => userGenres.includes(id));
   const targetGenres = intersection.length > 0 ? intersection : moodGenres;
 
-  // TMDB TV discover takes a single genre id via the existing helper.
-  // When the brief gives multi-ids in future, iterate.
-  const data = await tmdbService.getTvByGenre(targetGenres[0], 1);
-  const raw = data.results ?? [];
-  return raw.slice(0, PER_PROVIDER_FETCH).map((t) => ({
-    workId: String(t.id),
-    workType: 'tv',
-    title: t.name ?? t.original_name ?? '',
-    posterUrl: t.poster_path ? `${TMDB_IMG_BASE}${t.poster_path}` : null,
-    releaseDate: t.first_air_date ?? null,
-    voteAverage: typeof t.vote_average === 'number' ? t.vote_average : null,
-  }));
+  // Consolidated to discoverTvByGenres for both filtered and unfiltered
+  // calls (the previous getTvByGenre handled only the unfiltered single-
+  // genre case). Mood TV genre arrays are mostly single-element today, so
+  // the AND-joined multi-genre behavior matches the prior single-id call
+  // in practice; future multi-id moods get richer filtering for free.
+  const { watchProviderParam = null, watchRegion = null, pages = 1 } = options;
+
+  const fetches = Array.from({ length: pages }, (_, i) =>
+    tmdbService.discoverTvByGenres({
+      genreIds: targetGenres,
+      page: i + 1,
+      withWatchProviders: watchProviderParam,
+      watchRegion: watchProviderParam ? watchRegion : null,
+    })
+  );
+  const settled = await Promise.allSettled(fetches);
+
+  const merged = [];
+  const seen = new Set();
+  for (const result of settled) {
+    if (result.status !== 'fulfilled') continue;
+    for (const t of (result.value?.results ?? [])) {
+      if (seen.has(t.id)) continue;
+      seen.add(t.id);
+      merged.push(t);
+    }
+  }
+
+  return merged
+    .slice(0, PER_PROVIDER_FETCH * pages)
+    .map((t) => ({
+      workId: String(t.id),
+      workType: 'tv',
+      title: t.name ?? t.original_name ?? '',
+      posterUrl: t.poster_path ? `${TMDB_IMG_BASE}${t.poster_path}` : null,
+      releaseDate: t.first_air_date ?? null,
+      voteAverage: typeof t.vote_average === 'number' ? t.vote_average : null,
+    }));
 }
 
 async function fetchAnimeCandidates(moodEntry, _userId, prefs) {
@@ -147,10 +199,10 @@ async function fetchBookCandidates(moodEntry) {
 // ───────────────────────────────────────────────────────────────
 
 const fetcherByWorkType = {
-  movie: (moodEntry, userId, prefs) => fetchMovieCandidates(moodEntry, userId, prefs),
-  tv:    (moodEntry, userId, prefs) => fetchTvCandidates(moodEntry, userId, prefs),
-  anime: (moodEntry, userId, prefs) => fetchAnimeCandidates(moodEntry, userId, prefs),
-  book:  (moodEntry)                => fetchBookCandidates(moodEntry),
+  movie: (moodEntry, userId, prefs, options) => fetchMovieCandidates(moodEntry, userId, prefs, options),
+  tv:    (moodEntry, userId, prefs, options) => fetchTvCandidates(moodEntry, userId, prefs, options),
+  anime: (moodEntry, userId, prefs)          => fetchAnimeCandidates(moodEntry, userId, prefs),
+  book:  (moodEntry)                         => fetchBookCandidates(moodEntry),
 };
 
 export async function getMoodRecommendation(req, res, next) {
@@ -159,14 +211,32 @@ export async function getMoodRecommendation(req, res, next) {
     if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
     const { mood, workType } = req.body;
+    const subFilter = Boolean(req.body.subFilter);
     const userId = req.user._id;
     const moodEntry = moodMap[mood];
+
+    // Provider filter applies only to TMDB-backed types (movie/tv) and
+    // only when the user has at least one subscription configured.
+    // No-subs users with the box checked silently fall through to the
+    // unfiltered pool — the frontend surfaces the no-subs case to them
+    // separately; backend doesn't pretend the filter ran when it didn't.
+    const subscribedProviderIds = (req.user.streamingSubscriptions ?? []).map((s) => s.providerId);
+    const userRegion = req.user.region ?? 'US';
+    const filterApplicable = subFilter
+      && subscribedProviderIds.length > 0
+      && (workType === 'movie' || workType === 'tv');
+    const watchProviderParam = filterApplicable ? subscribedProviderIds.join('|') : null;
+    const fetchPages = filterApplicable ? 2 : 1;
 
     const prefs = await userTasteService.getGenrePreferences(userId);
 
     let candidates;
     try {
-      candidates = await fetcherByWorkType[workType](moodEntry, userId, prefs);
+      candidates = await fetcherByWorkType[workType](moodEntry, userId, prefs, {
+        watchProviderParam,
+        watchRegion: filterApplicable ? userRegion : null,
+        pages: fetchPages,
+      });
     } catch (err) {
       // Provider-side failure (429, 5xx, network). Return 200 with an
       // error marker so the frontend can render the empty state without
@@ -193,7 +263,8 @@ export async function getMoodRecommendation(req, res, next) {
     // App-wide wire shape: snake_case TMDB-style keys + `id`. The recommender
     // is the one endpoint that used to emit camelCase + `workId`; normalizing
     // here means MovieCard reads the response directly with no boundary mapper.
-    const top = ranked.slice(0, TARGET_RESULTS).map((item) => ({
+    const targetSize = filterApplicable ? POOL_SIZE_FILTERED : TARGET_RESULTS;
+    const top = ranked.slice(0, targetSize).map((item) => ({
       id: item.workId,
       workType: item.workType,
       title: item.title,
@@ -205,8 +276,9 @@ export async function getMoodRecommendation(req, res, next) {
 
     const prefsApplied = prefs?.[workType] != null;
     console.log(
-      `[recommend] mood="${mood}" workType="${workType}" prefsApplied=${prefsApplied} `
-      + `returned ${top.length} items`
+      `[recommend] mood="${mood}" workType="${workType}" `
+      + `subFilter=${subFilter} filterApplicable=${filterApplicable} `
+      + `prefsApplied=${prefsApplied} returned ${top.length} items`
     );
 
     res.json({ items: top });

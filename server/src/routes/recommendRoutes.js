@@ -13,6 +13,8 @@ router.post(
   body('mood').isIn(VALID_MOODS).withMessage('mood must be one of the 8 known mood keys'),
   body('workType').isIn(['movie', 'tv', 'anime', 'book'])
     .withMessage('workType must be one of: movie, tv, anime, book'),
+  body('subFilter').optional().isBoolean()
+    .withMessage('subFilter must be a boolean'),
   getMoodRecommendation
 );
 
