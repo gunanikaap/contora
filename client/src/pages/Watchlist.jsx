@@ -8,6 +8,7 @@ import StarRating from '../components/ui/StarRating.jsx';
 import Button from '../components/ui/Button.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import ShareLinkModal from '../components/ShareLinkModal.jsx';
+import SubscriptionFilterCheckbox from '../components/SubscriptionFilterCheckbox.jsx';
 import TypeFilter from '../components/TypeFilter.jsx';
 import WorkCard from '../components/WorkCard.jsx';
 import { resolvePosterSrc } from '../utils/image.js';
@@ -85,7 +86,6 @@ export default function Watchlist() {
   // home pages and Watchlist on a single source of truth.
   const {
     subFilter,
-    setSubFilter,
     subFilterLoading,
     ensureFetched,
     filterItems,
@@ -279,31 +279,7 @@ export default function Watchlist() {
                 Movie = film length · TV/Anime = one episode · Book = reading time
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={subFilter}
-                  onChange={(e) => setSubFilter(e.target.checked)}
-                  className="w-4 h-4 accent-lavender"
-                />
-                <span className="text-[13px] text-prose-secondary font-body">
-                  Available on my subscriptions
-                </span>
-              </label>
-              {subFilter && hasNoSubscriptions && (
-                <p className="text-[12px] text-prose-tertiary font-body italic">
-                  You haven&rsquo;t set any subscriptions yet.{' '}
-                  <Link
-                    to="/profile"
-                    className="text-lavender hover:text-lavender-hover transition-colors duration-200"
-                  >
-                    Set them in Profile
-                  </Link>{' '}
-                  to filter by what you can stream.
-                </p>
-              )}
-            </div>
+            <SubscriptionFilterCheckbox />
           </div>
         )}
       </header>

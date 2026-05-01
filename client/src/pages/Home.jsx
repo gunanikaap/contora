@@ -7,7 +7,9 @@ import { booksApi } from '../api/books.js';
 import { statsApi } from '../api/stats.js';
 import { recommendApi } from '../api/recommend.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { useSubscriptionFilter } from '../hooks/useSubscriptionFilter.js';
 import HorizontalRow from '../components/HorizontalRow.jsx';
+import SubscriptionFilterCheckbox from '../components/SubscriptionFilterCheckbox.jsx';
 
 function currentMonthKey() {
   const now = new Date();
@@ -47,6 +49,28 @@ export default function Home() {
   const [booksItems, setBooksItems] = useState([]);
   const [booksLoading, setBooksLoading] = useState(true);
   const [booksError, setBooksError] = useState(null);
+
+  // Shared subscription filter. Hook owns the boolean (persisted across
+  // pages + reload) and the provider cache. We wrap each row's items in
+  // filterItems(...) at render time so the rows narrow live as the cache
+  // fills. Anime and Books are filtered down to empty arrays — HorizontalRow
+  // already renders nothing on empty items, so those rows visually
+  // disappear under the filter. No new empty-state needed.
+  const { subFilter, ensureFetched, filterItems } = useSubscriptionFilter();
+
+  // Single batch fetch effect. Combines all rows' items into one call —
+  // ensureFetched dedupes via the cache, so overlap between Suggested
+  // and Movies trending doesn't cause double dispatch. Anime and Books
+  // items are filtered out inside ensureFetched, so passing them is safe.
+  useEffect(() => {
+    if (!subFilter) return;
+    const allItems = [
+      ...(suggestedItems ?? []),
+      ...(moviesItems ?? []),
+      ...(tvItems ?? []),
+    ];
+    if (allItems.length > 0) ensureFetched(allItems, 'movie');
+  }, [subFilter, suggestedItems, moviesItems, tvItems, ensureFetched]);
 
   // Monthly tracker — logged-in only.
   useEffect(() => {
@@ -238,15 +262,26 @@ export default function Home() {
         </section>
       )}
 
+      {/* Subscription filter — gated on logged-in since the filter relies
+          on user.streamingSubscriptions. Logged-out users have no
+          preferences to filter against. */}
+      {user && (
+        <div className="mb-10">
+          <SubscriptionFilterCheckbox />
+        </div>
+      )}
+
       {/* Five horizontal rows: Suggested for you (logged-in, conditional) +
           four per-type trending. Each row owns its own fetch/error state so
-          one provider's failure doesn't affect the others. */}
+          one provider's failure doesn't affect the others. When the
+          subscription filter is on, anime and books rows narrow to empty
+          and HorizontalRow's existing empty-items short-circuit hides them. */}
       <section className="pb-16">
         {user && hasSuggested !== false && (
           <HorizontalRow
             title="Suggested for you"
             titleHref={null}
-            items={suggestedItems}
+            items={filterItems(suggestedItems, 'movie')}
             loading={suggestedLoading}
             error={suggestedError}
           />
@@ -254,28 +289,28 @@ export default function Home() {
         <HorizontalRow
           title="Movies trending"
           titleHref="/movies"
-          items={moviesItems}
+          items={filterItems(moviesItems, 'movie')}
           loading={moviesLoading}
           error={moviesError}
         />
         <HorizontalRow
           title="TV trending"
           titleHref="/tv"
-          items={tvItems}
+          items={filterItems(tvItems, 'tv')}
           loading={tvLoading}
           error={tvError}
         />
         <HorizontalRow
           title="Anime trending"
           titleHref="/anime"
-          items={animeItems}
+          items={filterItems(animeItems, 'anime')}
           loading={animeLoading}
           error={animeError}
         />
         <HorizontalRow
           title="Books trending"
           titleHref="/books"
-          items={booksItems}
+          items={filterItems(booksItems, 'book')}
           loading={booksLoading}
           error={booksError}
         />

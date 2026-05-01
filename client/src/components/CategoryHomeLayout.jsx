@@ -14,6 +14,7 @@ export default function CategoryHomeLayout({
   tagline,
   sections,
   onRetry,
+  filterSlot,
 }) {
   const anyLoading = sections.some((s) => s.loading);
   const allError =
@@ -32,6 +33,12 @@ export default function CategoryHomeLayout({
           {tagline}
         </p>
       </section>
+
+      {filterSlot && (
+        <div className="mb-8 md:mb-10">
+          {filterSlot}
+        </div>
+      )}
 
       {anyLoading && (
         <div className="flex justify-center py-24">
