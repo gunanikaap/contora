@@ -41,6 +41,7 @@ const YearInReview = lazy(() => import('./pages/YearInReview.jsx'));
 const Lists = lazy(() => import('./pages/Lists.jsx'));
 const ListDetail = lazy(() => import('./pages/ListDetail.jsx'));
 const ParallelUniverse = lazy(() => import('./pages/ParallelUniverse.jsx'));
+const ParallelUniverseWork = lazy(() => import('./pages/ParallelUniverseWork.jsx'));
 const AdminFlagged = lazy(() => import('./pages/AdminFlagged.jsx'));
 
 // Public share pages — no auth, no navbar. Each splits into its own chunk.
@@ -155,6 +156,10 @@ function AppLayout() {
               <Route
                 path="/parallel"
                 element={<ProtectedRoute><ParallelUniverse /></ProtectedRoute>}
+              />
+              <Route
+                path="/parallel/:workType/:workId"
+                element={<ProtectedRoute><ParallelUniverseWork /></ProtectedRoute>}
               />
               <Route path="/admin" element={<Navigate to="/admin/flagged" replace />} />
               <Route

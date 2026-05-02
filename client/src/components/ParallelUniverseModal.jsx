@@ -7,18 +7,13 @@ import Textarea from './ui/Textarea.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import Spinner from './ui/Spinner.jsx';
 import VariantCard from './VariantCard.jsx';
-
-const PROMPT_MIN = 3;
-const PROMPT_MAX = 200;
-const CONTENT_MIN = 10;
-const CONTENT_MAX = 1500;
-
-const PROMPT_PLACEHOLDERS = [
-  'What if Titanic had a different ending?',
-  'What if this anime were set in space?',
-  'What if Frodo never made it to Mordor?',
-  'What if this book ended at chapter 5?',
-];
+import {
+  PROMPT_MIN,
+  PROMPT_MAX,
+  CONTENT_MIN,
+  CONTENT_MAX,
+  PROMPT_PLACEHOLDERS,
+} from '../utils/variantLimits.js';
 
 function pickPlaceholder() {
   return PROMPT_PLACEHOLDERS[Math.floor(Math.random() * PROMPT_PLACEHOLDERS.length)];
