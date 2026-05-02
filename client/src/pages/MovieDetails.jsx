@@ -11,7 +11,6 @@ import Chip from '../components/ui/Chip.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import AddToListMenu from '../components/AddToListMenu.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
-import ParallelUniverseModal from '../components/ParallelUniverseModal.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import CommentList from '../components/comments/CommentList.jsx';
 import SimilarWorks from '../components/SimilarWorks.jsx';
@@ -35,7 +34,6 @@ export default function MovieDetails() {
   const [savedBusy, setSavedBusy] = useState(false);
   const [watchedBusy, setWatchedBusy] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
-  const [variantsOpen, setVariantsOpen] = useState(false);
   const [region, setRegion] = useState(() => resolveRegion(user));
   const [userLists, setUserLists] = useState([]);
 
@@ -269,7 +267,13 @@ export default function MovieDetails() {
           onChange={(next) => setUserLists(next)}
         />
       )}
-      <Button variant="ghost" size="md" onClick={() => setVariantsOpen(true)}>
+      <Button
+        as={Link}
+        to={`/parallel/movie/${movieId}`}
+        state={{ workTitle: movie.title }}
+        variant="ghost"
+        size="md"
+      >
         What if…
       </Button>
     </>
@@ -336,14 +340,6 @@ export default function MovieDetails() {
         onCancel={() => setShowRemoveConfirm(false)}
       />
 
-      {variantsOpen && (
-        <ParallelUniverseModal
-          workType="movie"
-          workId={String(movieId)}
-          workTitle={movie.title}
-          onClose={() => setVariantsOpen(false)}
-        />
-      )}
     </>
   );
 }

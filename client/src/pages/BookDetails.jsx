@@ -11,7 +11,6 @@ import Chip from '../components/ui/Chip.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import AddToListMenu from '../components/AddToListMenu.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
-import ParallelUniverseModal from '../components/ParallelUniverseModal.jsx';
 import QuotesSection from '../components/QuotesSection.jsx';
 import CommentList from '../components/comments/CommentList.jsx';
 import SimilarWorks from '../components/SimilarWorks.jsx';
@@ -32,7 +31,6 @@ export default function BookDetails() {
   const [watchedBusy, setWatchedBusy] = useState(false);
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [userLists, setUserLists] = useState([]);
-  const [variantsOpen, setVariantsOpen] = useState(false);
 
   const workStatus = useWorkStatus(volumeId, 'book');
   // Aborts the in-flight load on navigation between works or unmount.
@@ -251,7 +249,13 @@ export default function BookDetails() {
           onChange={(next) => setUserLists(next)}
         />
       )}
-      <Button variant="ghost" size="md" onClick={() => setVariantsOpen(true)}>
+      <Button
+        as={Link}
+        to={`/parallel/book/${volumeId}`}
+        state={{ workTitle: book.title }}
+        variant="ghost"
+        size="md"
+      >
         What if…
       </Button>
     </>
@@ -300,14 +304,6 @@ export default function BookDetails() {
         onCancel={() => setShowRemoveConfirm(false)}
       />
 
-      {variantsOpen && (
-        <ParallelUniverseModal
-          workType="book"
-          workId={String(volumeId)}
-          workTitle={book.title}
-          onClose={() => setVariantsOpen(false)}
-        />
-      )}
     </>
   );
 }
