@@ -13,6 +13,7 @@ import {
   CONTENT_MIN,
   CONTENT_MAX,
   PROMPT_PLACEHOLDERS,
+  stripWhatIfPrefix,
 } from '../utils/variantLimits.js';
 
 function pickPlaceholder() {
@@ -53,11 +54,13 @@ export default function ParallelUniverseModal({
   const [form, setForm] = useState(
     initialVariant
       ? {
-          prompt: initialVariant.prompt,
+          // Strip leading "What if " from existing prompts so the input
+          // shows just the user's part — the visible prefix in the input
+          // adds it back visually.
+          prompt: stripWhatIfPrefix(initialVariant.prompt),
           content: initialVariant.content,
-          isPublic: initialVariant.isPublic,
         }
-      : { prompt: '', content: '', isPublic: true }
+      : { prompt: '', content: '' }
   );
   const [formError, setFormError] = useState(null);
   const promptPlaceholder = useMemo(() => pickPlaceholder(), []);
@@ -145,7 +148,7 @@ export default function ParallelUniverseModal({
   }, [submitting, busyId, confirmDeleteId]);
 
   function startWrite() {
-    setForm({ prompt: '', content: '', isPublic: true });
+    setForm({ prompt: '', content: '' });
     setFormError(null);
     setEditingId(null);
     setMode('write');
@@ -153,9 +156,8 @@ export default function ParallelUniverseModal({
 
   function startEdit(variant) {
     setForm({
-      prompt: variant.prompt,
+      prompt: stripWhatIfPrefix(variant.prompt),
       content: variant.content,
-      isPublic: variant.isPublic,
     });
     setFormError(null);
     setEditingId(variant.id);
@@ -167,7 +169,7 @@ export default function ParallelUniverseModal({
       onCloseRef.current();
       return;
     }
-    setForm({ prompt: '', content: '', isPublic: true });
+    setForm({ prompt: '', content: '' });
     setFormError(null);
     setEditingId(null);
     setMode('list');
@@ -175,10 +177,15 @@ export default function ParallelUniverseModal({
 
   async function handleSubmit(e) {
     e?.preventDefault?.();
-    const prompt = form.prompt.trim();
+    // Assemble: strip any leading "What if" the user typed/pasted, then
+    // prepend the canonical "What if " prefix. The visible inline prefix
+    // in the input field shows the "What if" — submit assembles the
+    // full sentence the server stores.
+    const userPart = stripWhatIfPrefix(form.prompt.trim());
+    const fullPrompt = `What if ${userPart}`;
     const content = form.content.trim();
-    if (prompt.length < PROMPT_MIN || prompt.length > PROMPT_MAX) {
-      setFormError(`Prompt must be between ${PROMPT_MIN} and ${PROMPT_MAX} characters.`);
+    if (fullPrompt.length < PROMPT_MIN || fullPrompt.length > PROMPT_MAX) {
+      setFormError(`The 'what if' must be ${PROMPT_MIN}–${PROMPT_MAX} characters total.`);
       return;
     }
     if (content.length < CONTENT_MIN || content.length > CONTENT_MAX) {
@@ -190,9 +197,8 @@ export default function ParallelUniverseModal({
     try {
       if (mode === 'edit' && editingId) {
         const res = await variantsApi.update(editingId, {
-          prompt,
+          prompt: fullPrompt,
           content,
-          isPublic: form.isPublic,
         });
         const updated = res.data?.variant;
         if (isStandaloneEdit) {
@@ -208,9 +214,8 @@ export default function ParallelUniverseModal({
           workType,
           workId: String(workId),
           workTitle,
-          prompt,
+          prompt: fullPrompt,
           content,
-          isPublic: form.isPublic,
         });
         const created = res.data?.variant;
         if (created) setVariants((prev) => [created, ...prev]);
@@ -345,6 +350,7 @@ export default function ParallelUniverseModal({
               <Input
                 id={promptInputId}
                 label="The 'what if'"
+                prefix="What if"
                 value={form.prompt}
                 onChange={(e) => setForm((f) => ({ ...f, prompt: e.target.value }))}
                 placeholder={promptPlaceholder}
@@ -361,16 +367,6 @@ export default function ParallelUniverseModal({
                 maxLength={CONTENT_MAX}
                 showCounter
               />
-
-              <label className="flex items-center gap-3 text-[14px] text-prose-secondary font-body cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={form.isPublic}
-                  onChange={(e) => setForm((f) => ({ ...f, isPublic: e.target.checked }))}
-                  className="w-4 h-4 accent-lavender"
-                />
-                {form.isPublic ? 'Share publicly' : 'Keep private'}
-              </label>
 
               <div className="flex items-center justify-between gap-3 pt-1">
                 <button

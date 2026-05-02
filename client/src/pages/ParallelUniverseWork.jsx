@@ -14,6 +14,7 @@ import {
   CONTENT_MIN,
   CONTENT_MAX,
   PROMPT_PLACEHOLDERS,
+  stripWhatIfPrefix,
 } from '../utils/variantLimits.js';
 
 // Per-work variants page. Counterpart to ParallelUniverseModal — same
@@ -49,7 +50,7 @@ export default function ParallelUniverseWork() {
 
   const [mode, setMode] = useState('list');
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState({ prompt: '', content: '', isPublic: true });
+  const [form, setForm] = useState({ prompt: '', content: '' });
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -100,7 +101,7 @@ export default function ParallelUniverseWork() {
 
   function startWrite() {
     setMode('write');
-    setForm({ prompt: '', content: '', isPublic: true });
+    setForm({ prompt: '', content: '' });
     setFormError('');
     setEditingId(null);
     setTimeout(() => {
@@ -112,9 +113,8 @@ export default function ParallelUniverseWork() {
     setMode('edit');
     setEditingId(variant.id);
     setForm({
-      prompt: variant.prompt ?? '',
+      prompt: stripWhatIfPrefix(variant.prompt ?? ''),
       content: variant.content ?? '',
-      isPublic: !!variant.isPublic,
     });
     setFormError('');
     setTimeout(() => {
@@ -125,7 +125,7 @@ export default function ParallelUniverseWork() {
   function cancelForm() {
     setMode('list');
     setEditingId(null);
-    setForm({ prompt: '', content: '', isPublic: true });
+    setForm({ prompt: '', content: '' });
     setFormError('');
   }
 
@@ -133,10 +133,15 @@ export default function ParallelUniverseWork() {
     e?.preventDefault?.();
     if (submitting) return;
 
-    const prompt = form.prompt.trim();
+    // Assemble: strip any leading "What if" the user typed/pasted, then
+    // prepend the canonical "What if " prefix. The visible inline prefix
+    // in the input field shows the "What if" — submit assembles the
+    // full sentence the server stores.
+    const userPart = stripWhatIfPrefix(form.prompt.trim());
+    const fullPrompt = `What if ${userPart}`;
     const content = form.content.trim();
-    if (prompt.length < PROMPT_MIN || prompt.length > PROMPT_MAX) {
-      setFormError(`The 'what if' must be ${PROMPT_MIN}–${PROMPT_MAX} characters.`);
+    if (fullPrompt.length < PROMPT_MIN || fullPrompt.length > PROMPT_MAX) {
+      setFormError(`The 'what if' must be ${PROMPT_MIN}–${PROMPT_MAX} characters total.`);
       return;
     }
     if (content.length < CONTENT_MIN || content.length > CONTENT_MAX) {
@@ -161,9 +166,8 @@ export default function ParallelUniverseWork() {
     try {
       if (mode === 'edit' && editingId) {
         const res = await variantsApi.update(editingId, {
-          prompt,
+          prompt: fullPrompt,
           content,
-          isPublic: form.isPublic,
         });
         const updated = res.data?.variant;
         if (updated) {
@@ -175,9 +179,8 @@ export default function ParallelUniverseWork() {
           workType,
           workId: String(workId),
           workTitle: workTitle ?? '',
-          prompt,
+          prompt: fullPrompt,
           content,
-          isPublic: form.isPublic,
         });
         const created = res.data?.variant;
         if (created) {
@@ -328,6 +331,7 @@ export default function ParallelUniverseWork() {
             <Input
               id="variant-prompt"
               label="The 'what if'"
+              prefix="What if"
               value={form.prompt}
               onChange={(e) => setForm((f) => ({ ...f, prompt: e.target.value }))}
               placeholder={promptPlaceholder}
@@ -344,18 +348,6 @@ export default function ParallelUniverseWork() {
               maxLength={CONTENT_MAX}
               showCounter
             />
-
-            <label className="flex items-center gap-3 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={form.isPublic}
-                onChange={(e) => setForm((f) => ({ ...f, isPublic: e.target.checked }))}
-                className="w-4 h-4 accent-lavender"
-              />
-              <span className="text-[13px] text-prose-secondary font-body">
-                {form.isPublic ? 'Share publicly' : 'Keep private'}
-              </span>
-            </label>
 
             <div className="flex items-center justify-between gap-3 pt-1">
               <button

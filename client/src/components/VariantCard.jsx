@@ -126,16 +126,18 @@ export default function VariantCard({
       <div className="flex items-center justify-between gap-3 flex-wrap pt-1 border-t-[0.5px] border-border-subtle/60">
         <div className="flex items-center gap-3 text-[12px] text-prose-tertiary font-body">
           <span>{attribution}</span>
-          <span aria-hidden="true">·</span>
-          <span
-            className={
-              variant.isPublic
-                ? 'uppercase tracking-[0.1em] text-cyan-accent font-medium'
-                : 'uppercase tracking-[0.1em] text-prose-muted font-medium'
-            }
-          >
-            {variant.isPublic ? 'Public' : 'Private'}
-          </span>
+          {/* Public is the new default — chip only renders on the rare
+              private variant (existing rows from before the public-only
+              change). Removing it for public also drops its leading
+              separator so the row reads "by you · yesterday" cleanly. */}
+          {!variant.isPublic && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="uppercase tracking-[0.1em] text-prose-muted font-medium">
+                Private
+              </span>
+            </>
+          )}
           {variant.createdAt && (
             <>
               <span aria-hidden="true">·</span>
@@ -165,20 +167,23 @@ export default function VariantCard({
                 Edit
               </button>
             )}
-            {onEdit && onTogglePrivacy && (
+            {/* Toggle is one-direction now: only "Make public" on existing
+                private variants. New variants are always public, so public
+                ones have no toggle to show. */}
+            {onEdit && onTogglePrivacy && !variant.isPublic && (
               <span aria-hidden="true" className="text-prose-muted">·</span>
             )}
-            {onTogglePrivacy && (
+            {onTogglePrivacy && !variant.isPublic && (
               <button
                 type="button"
                 onClick={onTogglePrivacy}
                 disabled={busy}
                 className="text-prose-tertiary hover:text-prose-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {variant.isPublic ? 'Make private' : 'Make public'}
+                Make public
               </button>
             )}
-            {onTogglePrivacy && onDelete && (
+            {onTogglePrivacy && !variant.isPublic && onDelete && (
               <span aria-hidden="true" className="text-prose-muted">·</span>
             )}
             {onDelete && (
