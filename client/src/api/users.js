@@ -16,4 +16,12 @@ export const usersApi = {
   updateSubscriptions(subscriptions) {
     return apiClient.patch('/users/me/subscriptions', { subscriptions });
   },
+
+  // Fetch the public-by-username profile. Used by /users/:username (the
+  // social profile page) — sister of the token-based publicApi.getProfile
+  // but always-on. Accepts an axios config so callers can pass
+  // an AbortController signal.
+  getProfileByUsername(username, config = {}) {
+    return apiClient.get(`/users/${encodeURIComponent(username)}/profile`, config);
+  },
 };

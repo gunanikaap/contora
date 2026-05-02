@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { publicApi } from '../../api/public.js';
 import ShareChrome from '../../components/ShareChrome.jsx';
+import StatCard from '../../components/StatCard.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
 
 const STAT_CELLS = [
@@ -10,21 +11,6 @@ const STAT_CELLS = [
   { key: 'anime',  icon: '🎌', label: 'Anime' },
   { key: 'books',  icon: '📖', label: 'Books' },
 ];
-
-function StatCard({ cell, count }) {
-  const numeralColor = count === 0 ? 'text-prose-muted' : 'text-prose-primary';
-  return (
-    <div className="bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-5 md:p-6 text-center">
-      <div className="text-lg mb-2 opacity-60" aria-hidden="true">{cell.icon}</div>
-      <div className={`font-display font-light text-[32px] md:text-[40px] leading-none mb-2 ${numeralColor}`}>
-        {count}
-      </div>
-      <div className="text-[11px] md:text-[12px] text-prose-secondary uppercase tracking-[0.08em] font-body font-medium">
-        {cell.label}
-      </div>
-    </div>
-  );
-}
 
 function formatMemberSince(dateStr) {
   if (!dateStr) return null;
