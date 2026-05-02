@@ -30,7 +30,13 @@ const listSchema = new mongoose.Schema(
         addedAt: { type: Date, default: Date.now },
       },
     ],
-    shareToken: { type: String, default: null, unique: true, sparse: true },
+    // No `default: null` here on purpose. MongoDB's sparse index excludes
+    // documents where the field is *absent*, not where it's explicitly null —
+    // `default: null` would force every insert to write a null and the
+    // second new list would collide on the unique index. Field stays
+    // undefined until shareList() generates a token; revokeList $unsets
+    // it so the absent-field state is restored.
+    shareToken: { type: String, unique: true, sparse: true },
   },
   { timestamps: true }
 );

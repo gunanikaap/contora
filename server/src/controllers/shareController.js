@@ -54,9 +54,18 @@ export async function revokeYear(req, res, next) {
 async function setItemToken(Model, itemId, userId, token) {
   // ownership-checked update — only the owning user can set a token. Returns
   // null if the item doesn't exist or doesn't belong to this user.
+  //
+  // On revoke (token === null), $unset the field rather than $set: null.
+  // Setting an explicit null would re-introduce the document into the
+  // sparse-unique index — fine alone, but two such revoked docs collide
+  // on null === null. $unset removes the field entirely so the sparse
+  // index excludes it. Mirrors the User-share factory's behavior.
+  const update = token === null
+    ? { $unset: { shareToken: '' } }
+    : { $set: { shareToken: token } };
   return Model.findOneAndUpdate(
     { _id: itemId, userId },
-    { shareToken: token },
+    update,
     { new: true }
   );
 }

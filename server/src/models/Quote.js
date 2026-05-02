@@ -21,7 +21,13 @@ const quoteSchema = new mongoose.Schema(
     text: { type: String, required: true, maxlength: 2000, trim: true },
     context: { type: String, maxlength: 200, trim: true, default: '' },
     speaker: { type: String, maxlength: 100, trim: true, default: '' },
-    shareToken: { type: String, default: null, unique: true, sparse: true },
+    // No `default: null` here on purpose. MongoDB's sparse index excludes
+    // documents where the field is *absent*, not where it's explicitly null —
+    // `default: null` would force every insert to write a null and the
+    // second new quote would collide on the unique index. Field stays
+    // undefined until shareQuote() generates a token; revokeQuote $unsets
+    // it so the absent-field state is restored.
+    shareToken: { type: String, unique: true, sparse: true },
   },
   { timestamps: true }
 );
