@@ -30,6 +30,12 @@ const listSchema = new mongoose.Schema(
         addedAt: { type: Date, default: Date.now },
       },
     ],
+    // Whether this list appears on the owner's Profile (and any future
+    // public-listing surface). Independent from `shareToken` — a private
+    // list can still have an active share link, and a public list can lack
+    // one. The two represent different intents: isPublic is "feature on my
+    // Profile"; shareToken is "anyone with this link can view." Don't bundle.
+    isPublic: { type: Boolean, default: false, index: true },
     // No `default: null` here on purpose. MongoDB's sparse index excludes
     // documents where the field is *absent*, not where it's explicitly null —
     // `default: null` would force every insert to write a null and the

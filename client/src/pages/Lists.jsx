@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { listsApi } from '../api/lists.js';
 import Button from '../components/ui/Button.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
+import { useToast } from '../components/ui/Toast.jsx';
 
 function formatRelativeDate(dateStr) {
   if (!dateStr) return null;
@@ -27,6 +28,8 @@ export default function Lists() {
   const [newDescription, setNewDescription] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState(null);
+  const [newIsPublic, setNewIsPublic] = useState(false);
+  const { showError } = useToast();
 
   const load = useCallback(() => {
     setLoading(true);
@@ -51,12 +54,14 @@ export default function Lists() {
       const res = await listsApi.create({
         name,
         description: newDescription.trim(),
+        isPublic: newIsPublic,
       });
       const created = res.data.list;
       const meta = {
         _id: created._id,
         name: created.name,
         description: created.description,
+        isPublic: created.isPublic ?? false,
         itemCount: 0,
         itemKeys: [],
         shareToken: null,
@@ -66,11 +71,28 @@ export default function Lists() {
       setLists((prev) => [meta, ...prev]);
       setNewName('');
       setNewDescription('');
+      setNewIsPublic(false);
       setCreateOpen(false);
     } catch (err) {
       setCreateError(err?.response?.data?.error ?? 'Couldn’t create the list.');
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function handleTogglePublic(list) {
+    const previous = list.isPublic;
+    const next = !previous;
+    setLists((prev) => prev.map((l) =>
+      l._id === list._id ? { ...l, isPublic: next } : l
+    ));
+    try {
+      await listsApi.update(list._id, { isPublic: next });
+    } catch {
+      setLists((prev) => prev.map((l) =>
+        l._id === list._id ? { ...l, isPublic: previous } : l
+      ));
+      showError("Couldn't change visibility. Try again.");
     }
   }
 
@@ -132,6 +154,22 @@ export default function Lists() {
                 {newDescription.length} / 280
               </p>
             </div>
+            <div className="space-y-1">
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={newIsPublic}
+                  onChange={(e) => setNewIsPublic(e.target.checked)}
+                  className="w-4 h-4 accent-lavender"
+                />
+                <span className="text-[13px] text-prose-secondary font-body">
+                  Make this list public
+                </span>
+              </label>
+              <p className="text-[12px] text-prose-tertiary font-body pl-6">
+                Public lists appear on your profile. You can change this later.
+              </p>
+            </div>
             {createError && (
               <p className="text-[13px] text-state-danger font-body italic" role="alert">
                 {createError}
@@ -188,9 +226,30 @@ export default function Lists() {
                 className="block bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-5 md:p-6 transition-[transform,border-color] duration-300 ease-gentle hover:-translate-y-[2px] hover:border-border-muted focus:outline-none focus-visible:-translate-y-[2px] focus-visible:border-lavender"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
-                  <h2 className="font-display text-[20px] md:text-[22px] text-prose-primary leading-[1.25]">
-                    {list.name}
-                  </h2>
+                  <div className="flex items-baseline gap-3 flex-wrap min-w-0">
+                    <h2 className="font-display text-[20px] md:text-[22px] text-prose-primary leading-[1.25]">
+                      {list.name}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleTogglePublic(list);
+                      }}
+                      aria-pressed={list.isPublic}
+                      title={list.isPublic
+                        ? 'Public — visible on your profile. Click to make private.'
+                        : 'Private. Click to make public.'}
+                      className={`px-3 py-0.5 rounded-full border-[0.5px] text-[11px] uppercase tracking-[0.1em] font-body font-medium transition-colors duration-200 focus:outline-none focus-visible:border-lavender ${
+                        list.isPublic
+                          ? 'bg-cyan-accent/10 border-cyan-accent/40 text-cyan-accent hover:bg-cyan-accent/20'
+                          : 'bg-bg-elevated border-border-subtle text-prose-tertiary hover:text-prose-secondary'
+                      }`}
+                    >
+                      {list.isPublic ? 'Public' : 'Private'}
+                    </button>
+                  </div>
                   <span className="text-[12px] text-prose-tertiary font-body">
                     {list.itemCount} {list.itemCount === 1 ? 'work' : 'works'}
                     {formatRelativeDate(list.updatedAt) && (

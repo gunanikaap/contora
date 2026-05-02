@@ -1,8 +1,13 @@
 import apiClient from './client.js';
 
 export const listsApi = {
-  list()                  { return apiClient.get('/lists'); },
-  create({ name, description })  { return apiClient.post('/lists', { name, description }); },
+  list({ publicOnly = false } = {}) {
+    const params = publicOnly ? { publicOnly: 'true' } : {};
+    return apiClient.get('/lists', { params });
+  },
+  create({ name, description, isPublic = false }) {
+    return apiClient.post('/lists', { name, description, isPublic });
+  },
   get(listId)             { return apiClient.get(`/lists/${listId}`); },
   update(listId, fields)  { return apiClient.patch(`/lists/${listId}`, fields); },
   delete(listId)          { return apiClient.delete(`/lists/${listId}`); },

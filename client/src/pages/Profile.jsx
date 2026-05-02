@@ -41,7 +41,7 @@ function YourListsSection() {
   useEffect(() => {
     let cancelled = false;
     listsApi
-      .list()
+      .list({ publicOnly: true })
       .then((res) => { if (!cancelled) setLists(res.data?.lists ?? []); })
       .catch(() => { if (!cancelled) setLists([]); });
     return () => { cancelled = true; };
@@ -65,7 +65,11 @@ function YourListsSection() {
       </div>
       {lists.length === 0 ? (
         <p className="text-prose-secondary font-body italic text-[14px]">
-          No lists yet — start one from any detail page.
+          No public lists. Mark one as Public from{' '}
+          <Link to="/lists" className="text-lavender hover:text-lavender-hover transition-colors duration-200 not-italic">
+            /lists
+          </Link>{' '}
+          to feature it here.
         </p>
       ) : (
         <ul className="space-y-2">

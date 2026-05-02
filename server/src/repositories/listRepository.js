@@ -1,8 +1,10 @@
 import List from '../models/List.js';
 
 const listRepository = {
-  findByUser(userId) {
-    return List.find({ userId }).sort({ updatedAt: -1 });
+  findByUser(userId, { publicOnly = false } = {}) {
+    const filter = { userId };
+    if (publicOnly) filter.isPublic = true;
+    return List.find(filter).sort({ updatedAt: -1 });
   },
 
   findOneOwned(userId, listId) {
@@ -17,14 +19,15 @@ const listRepository = {
     return List.findOne({ shareToken: token });
   },
 
-  create({ userId, name, description }) {
-    return List.create({ userId, name, description, items: [] });
+  create({ userId, name, description, isPublic = false }) {
+    return List.create({ userId, name, description, isPublic, items: [] });
   },
 
   updateMeta(userId, listId, fields) {
     const update = {};
     if (typeof fields.name === 'string') update.name = fields.name;
     if (typeof fields.description === 'string') update.description = fields.description;
+    if (typeof fields.isPublic === 'boolean') update.isPublic = fields.isPublic;
     return List.findOneAndUpdate(
       { _id: listId, userId },
       update,

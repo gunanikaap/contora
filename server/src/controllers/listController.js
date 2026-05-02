@@ -27,6 +27,7 @@ function toMetadata(list) {
     _id: String(list._id),
     name: list.name,
     description: list.description ?? '',
+    isPublic: !!list.isPublic,
     itemCount: list.items?.length ?? 0,
     itemKeys: (list.items ?? []).map((i) => `${i.workType}:${i.workId}`),
     shareToken: list.shareToken ?? null,
@@ -40,6 +41,7 @@ function toFull(list) {
     _id: String(list._id),
     name: list.name,
     description: list.description ?? '',
+    isPublic: !!list.isPublic,
     items: (list.items ?? []).map((i) => ({
       workType: i.workType,
       workId: i.workId,
@@ -54,7 +56,8 @@ function toFull(list) {
 
 export async function listLists(req, res, next) {
   try {
-    const lists = await listRepository.findByUser(req.user._id);
+    const publicOnly = req.query.publicOnly === 'true';
+    const lists = await listRepository.findByUser(req.user._id, { publicOnly });
     res.json({ lists: lists.map(toMetadata) });
   } catch (err) {
     next(err);
@@ -69,10 +72,12 @@ export async function createList(req, res, next) {
     if (description === null) {
       return res.status(400).json({ error: 'Description must be 280 characters or fewer.' });
     }
+    const isPublic = typeof req.body?.isPublic === 'boolean' ? req.body.isPublic : false;
     const list = await listRepository.create({
       userId: req.user._id,
       name,
       description,
+      isPublic,
     });
     res.status(201).json({ list: toFull(list) });
   } catch (err) {
@@ -104,6 +109,9 @@ export async function updateList(req, res, next) {
         return res.status(400).json({ error: 'Description must be 280 characters or fewer.' });
       }
       fields.description = description;
+    }
+    if (typeof req.body?.isPublic === 'boolean') {
+      fields.isPublic = req.body.isPublic;
     }
     const list = await listRepository.updateMeta(req.user._id, req.params.listId, fields);
     if (!list) return res.status(404).json({ error: 'List not found' });
