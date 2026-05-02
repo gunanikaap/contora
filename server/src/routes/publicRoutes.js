@@ -7,6 +7,7 @@ import {
   getPublicWatched,
   getPublicRatingsList,
   getPublicProfile,
+  getPublicQuotesBoard,
   getPublicList,
 } from '../controllers/publicController.js';
 
@@ -21,6 +22,7 @@ router.get('/watchlist/:token', getPublicWatchlist);
 router.get('/watched/:token',   getPublicWatched);
 router.get('/ratings/:token',   getPublicRatingsList);
 router.get('/profile/:token',   getPublicProfile);
+router.get('/quotes/:token',    getPublicQuotesBoard);
 router.get('/list/:token',      getPublicList);
 
 export default router;

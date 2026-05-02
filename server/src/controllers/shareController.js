@@ -133,6 +133,7 @@ const watchlist = makeUserTokenHandlers('watchlistShareToken', '/share/watchlist
 const watched = makeUserTokenHandlers('watchedShareToken', '/share/watched');
 const ratings = makeUserTokenHandlers('ratingsShareToken', '/share/ratings');
 const profile = makeUserTokenHandlers('profileShareToken', '/share/profile');
+const quotesBoard = makeUserTokenHandlers('quotesBoardShareToken', '/share/quotes');
 
 export const generateWatchlist = watchlist.generate;
 export const revokeWatchlist = watchlist.revoke;
@@ -142,6 +143,8 @@ export const generateRatings = ratings.generate;
 export const revokeRatings = ratings.revoke;
 export const generateProfile = profile.generate;
 export const revokeProfile = profile.revoke;
+export const generateQuotesBoard = quotesBoard.generate;
+export const revokeQuotesBoard = quotesBoard.revoke;
 
 // ─── Lists ──────────────────────────────────────────────────────
 

@@ -122,6 +122,36 @@ export async function getPublicWatched(req, res, next) {
   }
 }
 
+// ─── Quotes board ──────────────────────────────────────────────
+
+export async function getPublicQuotesBoard(req, res, next) {
+  try {
+    const { token } = req.params;
+    const owner = await User.findOne({ quotesBoardShareToken: token });
+    if (!owner) return res.status(404).json({ error: 'Share link not found' });
+    // findByUser already sorts createdAt desc — same order the auth /quotes
+    // page consumes, so the public page's masonry reads top-to-bottom newest-
+    // first identically.
+    const quotes = await quoteRepository.findByUser(owner._id);
+    // Explicit wire-format mapping. Don't return Mongoose docs — that would
+    // leak `__v` and (more importantly) each Quote's per-quote `shareToken`,
+    // letting viewers reshare individual quotes outside the owner's intent.
+    res.json({
+      ownerDisplayName: ownerDisplayName(owner),
+      quotes: quotes.map((q) => ({
+        id: String(q._id),
+        text: q.text,
+        speaker: q.speaker,
+        context: q.context,
+        workType: q.workType,
+        workId: q.workId,
+        workTitle: q.workTitle,
+        createdAt: q.createdAt,
+      })),
+    });
+  } catch (err) { next(err); }
+}
+
 // ─── Ratings list ──────────────────────────────────────────────
 
 export async function getPublicRatingsList(req, res, next) {

@@ -83,10 +83,11 @@ const userSchema = new mongoose.Schema(
     // the sparse semantics and making the second new account collide on the
     // unique index. With no default, Mongoose simply leaves the field unset
     // on insert; the field is added only when a token is actually generated.
-    watchlistShareToken: { type: String, unique: true, sparse: true },
-    watchedShareToken:   { type: String, unique: true, sparse: true },
-    ratingsShareToken:   { type: String, unique: true, sparse: true },
-    profileShareToken:   { type: String, unique: true, sparse: true },
+    watchlistShareToken:    { type: String, unique: true, sparse: true },
+    watchedShareToken:      { type: String, unique: true, sparse: true },
+    ratingsShareToken:      { type: String, unique: true, sparse: true },
+    profileShareToken:      { type: String, unique: true, sparse: true },
+    quotesBoardShareToken:  { type: String, unique: true, sparse: true },
 
     // Email verification. New local-signup accounts start unverified and
     // are blocked at login until they click the verification link. Google
