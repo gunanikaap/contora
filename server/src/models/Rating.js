@@ -25,6 +25,12 @@ const ratingSchema = new mongoose.Schema(
       releaseDate: String,
       runtime: { type: Number, default: null },
     },
+    // Per-rating visibility flag for the social-layer pivot. Default false
+    // and indexed so feed-style queries ("public ratings by users I follow")
+    // can filter without a collection scan. Pre-existing rating documents
+    // omit the field entirely; reads return undefined and the app treats
+    // !isPublic as private — no backfill needed.
+    isPublic: { type: Boolean, default: false, index: true },
     // Drop of `unique: true` (Phase 5+ polish, 2026-04): the previous unique
     // sparse index combined with `default: null` produced E11000 collisions
     // because Mongo's sparse-unique still indexes documents that have the

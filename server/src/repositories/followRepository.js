@@ -52,6 +52,15 @@ const followRepository = {
   async countFollowing(userId) {
     return Follow.countDocuments({ followerId: userId });
   },
+
+  // Lean ObjectId list of who this user follows. Building block for the
+  // upcoming followed-users activity feed: the feed query needs to filter
+  // ratings/activity by `userId IN <followees>`, and pulling just the ids
+  // (no populate, no extra fields) keeps that hot path cheap.
+  async getFollowingIds(userId) {
+    const rows = await Follow.find({ followerId: userId }).select('followeeId').lean();
+    return rows.map((r) => r.followeeId);
+  },
 };
 
 export default followRepository;

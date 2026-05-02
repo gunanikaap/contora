@@ -37,6 +37,17 @@ const userSchema = new mongoose.Schema(
     avatar: {
       type: String,
     },
+    // Free-form profile blurb shown on the public profile page. Capped at
+    // 280 chars (Twitter-bio length) to keep layouts predictable. Empty
+    // string default — Mongoose String defaults render as '' on insert,
+    // so existing accounts read empty rather than undefined on next fetch.
+    bio: { type: String, maxlength: 280, default: '' },
+    // Default visibility applied to newly-created Rating documents when
+    // the client doesn't pass isPublic explicitly. 'private' is the
+    // conservative default: nothing the user rates becomes publicly
+    // visible until they opt in (either by flipping this preference or
+    // by marking individual ratings public).
+    defaultRatingPrivacy: { type: String, enum: ['public', 'private'], default: 'private' },
     // Streaming services the user has declared they subscribe to. Used by
     // Watchlist's "On your services" filter to highlight saved items
     // currently reachable on those services. providerId matches TMDB's
