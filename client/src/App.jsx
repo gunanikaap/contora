@@ -35,6 +35,7 @@ const TVDetails = lazy(() => import('./pages/TVDetails.jsx'));
 const AnimeDetails = lazy(() => import('./pages/AnimeDetails.jsx'));
 const BookDetails = lazy(() => import('./pages/BookDetails.jsx'));
 const Surprise = lazy(() => import('./pages/Surprise.jsx'));
+const MyQuotes = lazy(() => import('./pages/MyQuotes.jsx'));
 const Person = lazy(() => import('./pages/Person.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 const YearInReview = lazy(() => import('./pages/YearInReview.jsx'));
@@ -127,6 +128,10 @@ function AppLayout() {
               <Route
                 path="/my-ratings"
                 element={<ProtectedRoute><MyRatings /></ProtectedRoute>}
+              />
+              <Route
+                path="/quotes"
+                element={<ProtectedRoute><MyQuotes /></ProtectedRoute>}
               />
               <Route
                 path="/surprise"

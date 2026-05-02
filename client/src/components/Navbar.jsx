@@ -127,6 +127,7 @@ export default function Navbar() {
             <NavLink to="/lists" className={navLinkClass}>Collections</NavLink>
             <NavLink to="/surprise" className={navLinkClass}>Surprise Me</NavLink>
             <NavLink to="/my-ratings" className={navLinkClass}>My Ratings</NavLink>
+            <NavLink to="/quotes" className={navLinkClass}>Quotes</NavLink>
             <NavLink
               to="/profile"
               className={({ isActive }) =>
