@@ -12,6 +12,11 @@ import {
   adminRestoreComment,
   adminDeleteComment,
 } from '../controllers/commentController.js';
+import {
+  adminListFlaggedReplies,
+  adminRestoreReply,
+  adminDeleteReply,
+} from '../controllers/variantReplyController.js';
 
 const router = Router();
 
@@ -71,6 +76,37 @@ router.delete(
   requireRole('admin'),
   validate([param('id').isMongoId()]),
   adminDeleteComment
+);
+
+// ─── Variant-reply moderation ──────────────────────────────────────
+// Endpoints exist for the future admin UI session; no client consumer
+// yet. Auto-hide at 3 reports works server-side regardless.
+
+router.get(
+  '/replies/flagged',
+  requireAuth,
+  requireRole('admin'),
+  validate([
+    query('page').optional().isInt({ min: 1 }),
+    query('pageSize').optional().isInt({ min: 1, max: 50 }),
+  ]),
+  adminListFlaggedReplies
+);
+
+router.post(
+  '/replies/:id/restore',
+  requireAuth,
+  requireRole('admin'),
+  validate([param('id').isMongoId()]),
+  adminRestoreReply
+);
+
+router.delete(
+  '/replies/:id',
+  requireAuth,
+  requireRole('admin'),
+  validate([param('id').isMongoId()]),
+  adminDeleteReply
 );
 
 export default router;

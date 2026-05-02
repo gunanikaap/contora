@@ -26,6 +26,7 @@ import publicRoutes from './src/routes/publicRoutes.js';
 import commentRoutes from './src/routes/commentRoutes.js';
 import listRoutes from './src/routes/listRoutes.js';
 import variantRoutes from './src/routes/variantRoutes.js';
+import variantReplyRoutes from './src/routes/variantReplyRoutes.js';
 import adminRoutes from './src/routes/adminRoutes.js';
 import passport from './src/config/passport.js';
 import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
@@ -71,6 +72,10 @@ app.use('/api/public', publicRoutes);
 app.use('/api/comments', commentRoutes);
 app.use('/api/lists', listRoutes);
 app.use('/api/variants', variantRoutes);
+// Mounted at /api so the router's two URL families (/variants/:id/replies
+// and /replies/:id) sit at their natural addresses without colliding with
+// /api/variants above.
+app.use('/api', variantReplyRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.use(notFoundHandler);
