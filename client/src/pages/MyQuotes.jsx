@@ -3,14 +3,14 @@ import { Link } from 'react-router-dom';
 import { quotesApi } from '../api/quotes.js';
 import { shareApi } from '../api/share.js';
 import { shareOrCopy } from '../utils/share.js';
+import { useAuth } from '../hooks/useAuth.js';
 import Button from '../components/ui/Button.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
-import ChipType from '../components/ui/ChipType.jsx';
+import QuoteCard from '../components/QuoteCard.jsx';
 import QuoteModal from '../components/QuoteModal.jsx';
 import ShareLinkModal from '../components/ShareLinkModal.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
-import { relativeTime } from '../utils/relativeTime.js';
 
 // Per-user board of all saved quotes. Backend at /api/quotes/mine
 // already supports the workType filter. Masonry via CSS columns —
@@ -26,20 +26,6 @@ const FILTERS = [
   { value: 'book',  label: 'Books' },
 ];
 
-// ChipType's enum is film|tv|anime|book — Quote.workType is movie|tv|
-// anime|book, so map movie→film at the boundary. Matches Profile's
-// existing workTypeToChip helper.
-function workTypeToChip(wt) {
-  return wt === 'movie' ? 'film' : wt;
-}
-
-function detailsPathFor(workType, workId) {
-  if (workType === 'tv')    return `/tv/${workId}`;
-  if (workType === 'anime') return `/anime/${workId}`;
-  if (workType === 'book')  return `/books/${workId}`;
-  return `/movies/${workId}`;
-}
-
 export default function MyQuotes() {
   const [quotes, setQuotes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,6 +40,15 @@ export default function MyQuotes() {
 
   const abortRef = useRef(null);
   const { showSuccess, showError } = useToast();
+  const { user, refreshUser } = useAuth();
+
+  // Board-level share. Mirrors Watched's pattern — URL computed from the
+  // user.quotesBoardShareToken field (refreshed after generate/revoke via
+  // refreshUser, so the modal sees the new state on the next render).
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const quotesBoardShareUrl = user?.quotesBoardShareToken
+    ? `${window.location.origin}/share/quotes/${user.quotesBoardShareToken}`
+    : null;
 
   const sharingQuoteUrl = sharingQuote?.shareToken
     ? `${window.location.origin}/share/quote/${sharingQuote.shareToken}`
@@ -165,6 +160,21 @@ export default function MyQuotes() {
     applyQuoteShareToken(sharingQuote._id, null);
   }
 
+  // Board-level (whole-collection) share/revoke. Mirrors Watched's
+  // generateWatched/revokeWatched flow exactly: the call mutates the
+  // user's quotesBoardShareToken server-side, then refreshUser pulls
+  // the new state into the auth context so the modal's url prop
+  // reflects it on the next render.
+  async function handleGenerateBoardShare() {
+    await shareApi.generateQuotesBoard();
+    await refreshUser();
+  }
+
+  async function handleRevokeBoardShare() {
+    await shareApi.revokeQuotesBoard();
+    await refreshUser();
+  }
+
   // ── render ──────────────────────────────────────────────────
   const filterCounts = useMemo(() => {
     // Server returns the filtered list, so counts here only reflect the
@@ -175,13 +185,24 @@ export default function MyQuotes() {
 
   return (
     <div className="max-w-[1200px] mx-auto px-5 md:px-8 py-10 md:py-14 space-y-8">
-      <header className="space-y-3">
-        <h1 className="font-display text-[28px] md:text-[32px] text-prose-primary tracking-[-0.01em]">
-          Favourite quotes
-        </h1>
-        <p className="text-[14px] md:text-[15px] text-prose-secondary font-body italic leading-relaxed max-w-[640px]">
-          Lines worth keeping. Pinned from films, series, anime, and books.
-        </p>
+      <header className="flex flex-wrap items-baseline justify-between gap-4">
+        <div className="space-y-3">
+          <h1 className="font-display text-[28px] md:text-[32px] text-prose-primary tracking-[-0.01em]">
+            Favourite quotes
+          </h1>
+          <p className="text-[14px] md:text-[15px] text-prose-secondary font-body italic leading-relaxed max-w-[640px]">
+            Lines worth keeping. Pinned from films, series, anime, and books.
+          </p>
+        </div>
+        {!loading && !error && quotes.length > 0 && (
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => setShareModalOpen(true)}
+          >
+            Share quotes board
+          </Button>
+        )}
       </header>
 
       {/* Filter chips */}
@@ -243,7 +264,7 @@ export default function MyQuotes() {
               busy={busyId === quote._id}
               onEdit={() => openEditModal(quote)}
               onShare={() => handleQuickShareQuote(quote)}
-              onShareManage={() => setSharingQuote(quote)}
+              onManageLink={() => setSharingQuote(quote)}
               onDelete={() => setConfirmDeleteId(quote._id)}
             />
           ))}
@@ -268,6 +289,16 @@ export default function MyQuotes() {
         onClose={() => setSharingQuote(null)}
       />
 
+      <ShareLinkModal
+        open={shareModalOpen}
+        title="Share quotes board"
+        itemLabel="quotes board"
+        url={quotesBoardShareUrl}
+        onGenerate={handleGenerateBoardShare}
+        onRevoke={handleRevokeBoardShare}
+        onClose={() => setShareModalOpen(false)}
+      />
+
       <ConfirmDialog
         open={confirmDeleteId !== null}
         title="Remove this quote?"
@@ -279,81 +310,5 @@ export default function MyQuotes() {
         onCancel={() => setConfirmDeleteId(null)}
       />
     </div>
-  );
-}
-
-// ── QuoteCard subcomponent ───────────────────────────────────
-function QuoteCard({ quote, busy, onEdit, onShare, onShareManage, onDelete }) {
-  const detailsHref = detailsPathFor(quote.workType, quote.workId);
-  const attribution = [quote.speaker, quote.context].filter(Boolean).join(' · ');
-
-  return (
-    <article className="group break-inside-avoid bg-bg-surface border-[0.5px] border-border-subtle rounded-xl p-5 hover:border-border-muted transition-colors duration-200">
-      <blockquote className="font-display italic text-[16px] md:text-[17px] text-prose-primary leading-[1.55] whitespace-pre-wrap break-words">
-        &ldquo;{quote.text}&rdquo;
-      </blockquote>
-
-      {attribution && (
-        <p className="mt-3 text-[12px] text-prose-tertiary font-body">
-          &mdash; {attribution}
-        </p>
-      )}
-
-      <div className="mt-4 pt-4 border-t-[0.5px] border-border-subtle/60 flex items-center justify-between gap-3">
-        <Link
-          to={detailsHref}
-          className="flex items-center gap-2 min-w-0 hover:opacity-80 transition-opacity"
-        >
-          <ChipType type={workTypeToChip(quote.workType)} />
-          <span className="text-[12px] text-prose-secondary font-body truncate">
-            {quote.workTitle}
-          </span>
-        </Link>
-        {quote.createdAt && (
-          <span className="text-[11px] text-prose-tertiary font-body whitespace-nowrap">
-            {relativeTime(quote.createdAt)}
-          </span>
-        )}
-      </div>
-
-      {/* Hover-revealed actions on desktop; always visible on mobile */}
-      <div className="mt-3 flex items-center gap-3 text-[12px] text-prose-tertiary font-body opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity duration-200">
-        <button
-          type="button"
-          onClick={onShare}
-          disabled={busy}
-          className="hover:text-prose-secondary transition-colors disabled:opacity-50"
-        >
-          Share
-        </button>
-        <span aria-hidden="true">·</span>
-        <button
-          type="button"
-          onClick={onShareManage}
-          disabled={busy}
-          className="hover:text-prose-secondary transition-colors disabled:opacity-50"
-        >
-          Manage link
-        </button>
-        <span aria-hidden="true">·</span>
-        <button
-          type="button"
-          onClick={onEdit}
-          disabled={busy}
-          className="hover:text-prose-secondary transition-colors disabled:opacity-50"
-        >
-          Edit
-        </button>
-        <span aria-hidden="true">·</span>
-        <button
-          type="button"
-          onClick={onDelete}
-          disabled={busy}
-          className="hover:text-state-danger transition-colors disabled:opacity-50"
-        >
-          Delete
-        </button>
-      </div>
-    </article>
   );
 }

@@ -15,6 +15,8 @@ export const shareApi = {
   revokeRatings()           { return apiClient.delete('/share/ratings'); },
   generateProfile()         { return apiClient.post('/share/profile'); },
   revokeProfile()           { return apiClient.delete('/share/profile'); },
+  generateQuotesBoard()     { return apiClient.post('/share/quotes'); },
+  revokeQuotesBoard()       { return apiClient.delete('/share/quotes'); },
   generateList(listId)      { return apiClient.post(`/share/list/${listId}`); },
   revokeList(listId)        { return apiClient.delete(`/share/list/${listId}`); },
 };

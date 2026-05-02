@@ -53,6 +53,7 @@ const WatchlistShare    = lazy(() => import('./pages/share/WatchlistShare.jsx'))
 const WatchedShare      = lazy(() => import('./pages/share/WatchedShare.jsx'));
 const RatingsListShare  = lazy(() => import('./pages/share/RatingsListShare.jsx'));
 const ProfileShare      = lazy(() => import('./pages/share/ProfileShare.jsx'));
+const QuotesBoardShare  = lazy(() => import('./pages/share/QuotesBoardShare.jsx'));
 const ListShare         = lazy(() => import('./pages/share/ListShare.jsx'));
 
 function RouteFallback() {
@@ -182,6 +183,7 @@ function AppLayout() {
               <Route path="/share/watched/:token"   element={<WatchedShare />} />
               <Route path="/share/ratings/:token"   element={<RatingsListShare />} />
               <Route path="/share/profile/:token"   element={<ProfileShare />} />
+              <Route path="/share/quotes/:token"    element={<QuotesBoardShare />} />
               <Route path="/share/list/:token"      element={<ListShare />} />
               </Routes>
             </Suspense>
