@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth.js';
 import Avatar from '../components/ui/Avatar.jsx';
 import StatCard from '../components/StatCard.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
+import FollowButton from '../components/FollowButton.jsx';
 
 // Same icon set as the token-based ProfileShare. Kept co-located with the
 // consumer rather than lifted to a shared module — both files are short,
@@ -31,6 +32,12 @@ export default function UserProfile() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  // Mutable slots driven by the FollowButton's optimistic toggle. Lifted
+  // out of `data` so the toggle can update them without re-fetching.
+  // followingCount stays in `data` — it's the profile owner's outgoing
+  // follow count, untouched by the viewer following them.
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [followerCount, setFollowerCount] = useState(0);
 
   // Fetch the profile data. AbortController cancels in-flight requests if
   // the route param changes mid-fetch (rare on this page, but cheap).
@@ -45,6 +52,8 @@ export default function UserProfile() {
       .then((res) => {
         if (controller.signal.aborted) return;
         setData(res.data);
+        setIsFollowing(res.data?.isFollowing ?? false);
+        setFollowerCount(res.data?.followerCount ?? 0);
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
@@ -108,32 +117,62 @@ export default function UserProfile() {
     averageRating,
     publicListsCount,
     publicListsPreview,
-    followerCount,
     followingCount,
   } = data;
+  // followerCount + isFollowing are lifted to local state (above) so the
+  // FollowButton can mutate them optimistically.
 
   return (
     <div className="max-w-[960px] mx-auto px-5 md:px-8 py-10 md:py-14 space-y-10 md:space-y-12">
-      {/* Identity header */}
-      <header className="flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6">
-        <Avatar src={avatar} initials={username} alt={username} size="lg" />
-        <div className="space-y-1.5 min-w-0">
-          <h1 className="font-display text-[28px] md:text-[32px] text-prose-primary tracking-[-0.01em]">
-            @{username}
-          </h1>
-          {memberSince && (
-            <p className="text-[13px] text-prose-tertiary font-body">
-              Member since {formatMemberSince(memberSince)}
+      {/* Identity header — avatar+info on the left, FollowButton on the right
+          (drops below info on mobile because the outer flex is column). */}
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 sm:gap-6">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6 min-w-0">
+          <Avatar src={avatar} initials={username} alt={username} size="lg" />
+          <div className="space-y-1.5 min-w-0">
+            <h1 className="font-display text-[28px] md:text-[32px] text-prose-primary tracking-[-0.01em]">
+              @{username}
+            </h1>
+            {memberSince && (
+              <p className="text-[13px] text-prose-tertiary font-body">
+                Member since {formatMemberSince(memberSince)}
+              </p>
+            )}
+            {/* Clickable counts — link to the followers/following list pages. */}
+            <p className="text-[14px] text-prose-secondary font-body pt-1">
+              <Link
+                to={`/users/${username}/followers`}
+                className="hover:text-prose-primary transition-colors duration-200"
+              >
+                <span className="text-prose-primary font-medium">{followerCount}</span>{' '}
+                {followerCount === 1 ? 'follower' : 'followers'}
+              </Link>
+              <span className="text-prose-muted mx-2" aria-hidden="true">·</span>
+              <Link
+                to={`/users/${username}/following`}
+                className="hover:text-prose-primary transition-colors duration-200"
+              >
+                <span className="text-prose-primary font-medium">{followingCount}</span> following
+              </Link>
             </p>
-          )}
-          {/* Follow stats — plain text in Phase 2; clickable in Phase 3. */}
-          <p className="text-[14px] text-prose-secondary font-body pt-1">
-            <span className="text-prose-primary font-medium">{followerCount}</span>{' '}
-            {followerCount === 1 ? 'follower' : 'followers'}
-            <span className="text-prose-muted mx-2" aria-hidden="true">·</span>
-            <span className="text-prose-primary font-medium">{followingCount}</span> following
-          </p>
+          </div>
         </div>
+
+        {/* Follow button — only when viewer is logged in AND not viewing self.
+            The /users/:username self-redirect already short-circuits the
+            isMe case, but defense in depth keeps the gate explicit. */}
+        {user && !data.isMe && (
+          <div className="shrink-0">
+            <FollowButton
+              username={username}
+              isFollowing={isFollowing}
+              onChange={(next) => {
+                setIsFollowing(next);
+                setFollowerCount((c) => c + (next ? 1 : -1));
+              }}
+            />
+          </div>
+        )}
       </header>
 
       {/* Aggregate stats — same StatCard treatment as ProfileShare */}

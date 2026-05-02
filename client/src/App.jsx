@@ -44,6 +44,7 @@ const ListDetail = lazy(() => import('./pages/ListDetail.jsx'));
 const ParallelUniverse = lazy(() => import('./pages/ParallelUniverse.jsx'));
 const ParallelUniverseWork = lazy(() => import('./pages/ParallelUniverseWork.jsx'));
 const UserProfile = lazy(() => import('./pages/UserProfile.jsx'));
+const UserListPage = lazy(() => import('./pages/UserListPage.jsx'));
 const AdminFlagged = lazy(() => import('./pages/AdminFlagged.jsx'));
 
 // Public share pages — no auth, no navbar. Each splits into its own chunk.
@@ -171,6 +172,8 @@ function AppLayout() {
               {/* Public-by-username profile. No auth wrapper — guests can view.
                   Self-redirect to /profile happens inside the component using isMe. */}
               <Route path="/users/:username" element={<UserProfile />} />
+              <Route path="/users/:username/followers" element={<UserListPage mode="followers" />} />
+              <Route path="/users/:username/following" element={<UserListPage mode="following" />} />
               <Route path="/admin" element={<Navigate to="/admin/flagged" replace />} />
               <Route
                 path="/admin/flagged"

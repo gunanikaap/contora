@@ -24,4 +24,23 @@ export const usersApi = {
   getProfileByUsername(username, config = {}) {
     return apiClient.get(`/users/${encodeURIComponent(username)}/profile`, config);
   },
+
+  // Follow / unfollow are idempotent server-side (compound unique catches
+  // dupes; deletes return 200 even when no row exists). Callers can fire
+  // these without pre-checks.
+  follow(username) {
+    return apiClient.post(`/users/${encodeURIComponent(username)}/follow`);
+  },
+  unfollow(username) {
+    return apiClient.delete(`/users/${encodeURIComponent(username)}/follow`);
+  },
+
+  // Paginated follower / following list endpoints. params: { page, pageSize }
+  // (server caps pageSize at 50). config supports AbortController signals.
+  getFollowers(username, params = {}, config = {}) {
+    return apiClient.get(`/users/${encodeURIComponent(username)}/followers`, { params, ...config });
+  },
+  getFollowing(username, params = {}, config = {}) {
+    return apiClient.get(`/users/${encodeURIComponent(username)}/following`, { params, ...config });
+  },
 };
