@@ -21,6 +21,7 @@ import exportRoutes from './src/routes/exportRoutes.js';
 import yearInReviewRoutes from './src/routes/yearInReviewRoutes.js';
 import userRoutes from './src/routes/userRoutes.js';
 import followRoutes from './src/routes/followRoutes.js';
+import userProfileRoutes from './src/routes/userProfileRoutes.js';
 import streamingRoutes from './src/routes/streamingRoutes.js';
 import shareRoutes from './src/routes/shareRoutes.js';
 import publicRoutes from './src/routes/publicRoutes.js';
@@ -72,6 +73,10 @@ app.use('/api/users', userRoutes);
 // first; only paths like /api/users/<other-username>/* fall through to
 // followRoutes. Mount order matters here.
 app.use('/api/users', followRoutes);
+// Public profile-by-username endpoint. Same /api/users mount; same mount-
+// order rules — userRoutes' /me must resolve before either of the
+// :username routers tries to match.
+app.use('/api/users', userProfileRoutes);
 app.use('/api/streaming', streamingRoutes);
 app.use('/api/share', shareRoutes);
 app.use('/api/public', publicRoutes);

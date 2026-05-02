@@ -10,7 +10,12 @@ const userRepository = {
   },
 
   findByUsername(username) {
-    return User.findOne({ username });
+    // Collation strength 2 = case-insensitive, accent-sensitive lookup.
+    // Storage stays case-preserving (the field has no `lowercase: true`),
+    // so /users/Bob and /users/bob both resolve to the same user while
+    // the username displays exactly as stored. Worth the change because
+    // user-typed URLs and shared links frequently differ in case.
+    return User.findOne({ username }).collation({ locale: 'en', strength: 2 });
   },
 
   // Used by PATCH /users/me to validate username uniqueness without

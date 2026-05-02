@@ -218,42 +218,71 @@ export async function getPublicList(req, res, next) {
   }
 }
 
+// Aggregates the public-safe profile stats for a user. Shared between the
+// token-based getPublicProfile (legacy) and the by-username getProfileByUsername
+// (Phase 2 of the follow feature). Both surfaces compute the same totals,
+// counts, and lists preview from the same source data — extracting prevents
+// the contracts from drifting if either is edited later.
+//
+// Public-lists preview is intentionally projected to a thin shape (no items
+// array, no shareToken, no userId). Callers that don't render lists can simply
+// ignore publicListsCount / publicListsPreview.
+export async function aggregateProfileStats(userId) {
+  const [consumed, ratings, quotes, publicLists] = await Promise.all([
+    consumedRepository.findByUser(userId),
+    ratingRepository.findByUser(userId),
+    quoteRepository.findByUser(userId),
+    listRepository.findByUser(userId, { publicOnly: true }),
+  ]);
+
+  const totals = { films: 0, series: 0, anime: 0, books: 0 };
+  for (const c of consumed) {
+    const bucket = workTypeBucket(c.workType);
+    if (bucket) totals[bucket]++;
+  }
+
+  const averageRating =
+    ratings.length > 0
+      ? Math.round(
+          (ratings.reduce((acc, r) => acc + (r.value || 0), 0) / ratings.length) * 10
+        ) / 10
+      : null;
+
+  return {
+    totals,
+    ratingsCount: ratings.length,
+    quotesCount: quotes.length,
+    averageRating,
+    publicListsCount: publicLists.length,
+    publicListsPreview: publicLists.slice(0, 3).map((l) => ({
+      id: String(l._id),
+      name: l.name,
+      itemCount: l.items?.length ?? 0,
+      updatedAt: l.updatedAt,
+    })),
+  };
+}
+
 export async function getPublicProfile(req, res, next) {
   try {
     const { token } = req.params;
     const owner = await User.findOne({ profileShareToken: token });
     if (!owner) return res.status(404).json({ error: 'Share link not found' });
 
-    const [consumed, ratings, quotes] = await Promise.all([
-      consumedRepository.findByUser(owner._id),
-      ratingRepository.findByUser(owner._id),
-      quoteRepository.findByUser(owner._id),
-    ]);
+    const stats = await aggregateProfileStats(owner._id);
 
-    const totals = { films: 0, series: 0, anime: 0, books: 0 };
-    for (const c of consumed) {
-      const bucket = workTypeBucket(c.workType);
-      if (bucket) totals[bucket]++;
-    }
-
-    const averageRating =
-      ratings.length > 0
-        ? Math.round(
-            (ratings.reduce((acc, r) => acc + (r.value || 0), 0) / ratings.length) * 10
-          ) / 10
-        : null;
-
+    // Sanity barrier preserved — token-based response shape unchanged.
+    // We deliberately do NOT spread publicListsCount/publicListsPreview
+    // into this response. Those fields exist for the by-username
+    // endpoint, which is a different surface with different semantics.
     res.json({
       ownerDisplayName: ownerDisplayName(owner),
       displayName: owner.username,
       memberSince: owner.createdAt,
-      totals,
-      ratingsCount: ratings.length,
-      quotesCount: quotes.length,
-      averageRating,
-      // Sanity barrier — we never want this object to grow to include email
-      // or full archive listings. If a future change tries to add such a
-      // field here, this comment is the warning.
+      totals: stats.totals,
+      ratingsCount: stats.ratingsCount,
+      quotesCount: stats.quotesCount,
+      averageRating: stats.averageRating,
     });
   } catch (err) {
     next(err);
