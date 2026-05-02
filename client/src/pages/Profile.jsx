@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
-import { quotesApi } from '../api/quotes.js';
 import { streamingApi } from '../api/streaming.js';
 import { usersApi } from '../api/users.js';
 import { listsApi } from '../api/lists.js';
@@ -15,19 +14,6 @@ import Spinner from '../components/ui/Spinner.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import ShareLinkModal from '../components/ShareLinkModal.jsx';
 import { REGIONS, resolveRegion } from '../utils/regions.js';
-import { relativeTime } from '../utils/relativeTime.js';
-
-const DETAIL_PATH = {
-  movie: (id) => `/movies/${id}`,
-  tv: (id) => `/tv/${id}`,
-  anime: (id) => `/anime/${id}`,
-  book: (id) => `/books/${id}`,
-};
-
-function workDetailPath(workType, workId) {
-  const build = DETAIL_PATH[workType];
-  return build ? build(workId) : null;
-}
 
 function formatMemberSince(dateStr) {
   if (!dateStr) return null;
@@ -281,9 +267,6 @@ export default function Profile() {
   const [usernameDraft, setUsernameDraft] = useState('');
   const [usernameSaving, setUsernameSaving] = useState(false);
   const [usernameError, setUsernameError] = useState(null);
-  const [quotes, setQuotes] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
   const [profileShareModalOpen, setProfileShareModalOpen] = useState(false);
 
   const profileShareUrl = user?.profileShareToken
@@ -349,21 +332,6 @@ export default function Profile() {
       setUsernameSaving(false);
     }
   }
-
-  // Preview-only fetch: limited use here, full list lives at /quotes.
-  const loadQuotes = useCallback(() => {
-    setLoading(true);
-    setError(false);
-    quotesApi
-      .listMine({})
-      .then((res) => setQuotes(res.data.items ?? []))
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    loadQuotes();
-  }, [loadQuotes]);
 
   const memberSince = formatMemberSince(user?.createdAt);
 
@@ -491,84 +459,6 @@ export default function Profile() {
       <div className="mb-12">
         <SubscriptionsSection user={user} onUpdated={refreshUser} />
       </div>
-
-      {/* Favourite quotes — preview only; full board lives at /quotes */}
-      <section className="space-y-4 max-w-2xl">
-        <header className="flex items-baseline justify-between gap-3">
-          <div>
-            <h2 className="font-display italic text-[22px] leading-[1.3] text-prose-primary">
-              Favourite quotes
-            </h2>
-            <p className="text-[13px] text-prose-tertiary tracking-[0.03em] font-body mt-1">
-              Lines you&rsquo;ve saved across everything.
-            </p>
-          </div>
-          {!loading && !error && quotes.length > 0 && (
-            <Link
-              to="/quotes"
-              className="text-[13px] text-lavender hover:text-lavender-hover font-body transition-colors duration-200 shrink-0"
-            >
-              View all &rarr;
-            </Link>
-          )}
-        </header>
-
-        {loading && (
-          <p className="text-prose-tertiary font-body italic text-[14px]">
-            Loading your quotes&hellip;
-          </p>
-        )}
-
-        {!loading && error && (
-          <div className="space-y-3" role="status" aria-live="polite">
-            <p className="text-prose-secondary font-body italic text-[14px]">
-              Couldn&rsquo;t load your quotes. Try again in a moment.
-            </p>
-            <Button variant="secondary" size="sm" onClick={loadQuotes}>
-              Try again
-            </Button>
-          </div>
-        )}
-
-        {!loading && !error && quotes.length === 0 && (
-          <p className="text-prose-secondary font-body italic text-[14px]">
-            No quotes saved yet. They&rsquo;ll appear here as you collect lines from works.
-          </p>
-        )}
-
-        {!loading && quotes.length > 0 && (
-          <ul className="space-y-4">
-            {quotes.slice(0, 3).map((quote) => {
-              const path = workDetailPath(quote.workType, quote.workId);
-              return (
-                <li key={quote._id} className="pl-5 border-l-2 border-lavender/60">
-                  <blockquote className="font-display italic text-[15px] md:text-[16px] leading-[1.5] text-prose-primary whitespace-pre-wrap line-clamp-3">
-                    &ldquo;{quote.text}&rdquo;
-                  </blockquote>
-                  <p className="mt-1.5 text-[12px] text-prose-tertiary font-body">
-                    {path ? (
-                      <Link
-                        to={path}
-                        className="text-prose-secondary hover:text-lavender transition-colors duration-200"
-                      >
-                        {quote.workTitle}
-                      </Link>
-                    ) : (
-                      <span className="text-prose-secondary">{quote.workTitle}</span>
-                    )}
-                    {quote.createdAt && (
-                      <>
-                        <span aria-hidden="true"> &middot; </span>
-                        {relativeTime(quote.createdAt)}
-                      </>
-                    )}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
 
       <ShareLinkModal
         open={profileShareModalOpen}
