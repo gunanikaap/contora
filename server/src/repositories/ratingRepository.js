@@ -25,6 +25,26 @@ const ratingRepository = {
     return Rating.find({ userId }).sort({ createdAt: -1 });
   },
 
+  // Paginated cousin of findByUser, scoped for the public profile grid.
+  // Sort order is updatedAt (not createdAt) so re-rated works bubble to
+  // the top of someone's profile — a re-rate is a more recent signal of
+  // the user's current opinion than the original rating timestamp.
+  // Projection trims fields the WorkCard grid doesn't need (movieId,
+  // shareToken, __v) so each profile-page payload stays small.
+  async findByUserPaginated(userId, { page = 1, pageSize = 24 } = {}) {
+    const filter = { userId };
+    const [items, total] = await Promise.all([
+      Rating.find(filter)
+        .select('_id workType workId value updatedAt movieSnapshot')
+        .sort({ updatedAt: -1 })
+        .skip((page - 1) * pageSize)
+        .limit(pageSize)
+        .lean(),
+      Rating.countDocuments(filter),
+    ]);
+    return { items, total, page, pageSize };
+  },
+
   countByUser(userId) {
     return Rating.countDocuments({ userId });
   },

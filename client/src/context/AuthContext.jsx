@@ -9,6 +9,7 @@ export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [ratingCount, setRatingCount] = useState(0);
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [loading, setLoading] = useState(true);
   const [sessionExpired, setSessionExpired] = useState(false);
@@ -45,16 +46,22 @@ export function AuthProvider({ children }) {
     const stored = localStorage.getItem(TOKEN_KEY);
     if (!stored) {
       setUser(null);
+      setRatingCount(0);
       setLoading(false);
       return;
     }
     try {
       const { data } = await authApi.me();
       setUser(data.user);
+      // ratingCount sits alongside user rather than on it — the safeUser
+      // shape is a server projection of the User document and we don't
+      // want to muddy it with derived counts.
+      setRatingCount(data.ratingCount ?? 0);
     } catch {
       localStorage.removeItem(TOKEN_KEY);
       setToken(null);
       setUser(null);
+      setRatingCount(0);
     } finally {
       setLoading(false);
     }
@@ -95,12 +102,14 @@ export function AuthProvider({ children }) {
     localStorage.removeItem(TOKEN_KEY);
     setToken(null);
     setUser(null);
+    setRatingCount(0);
     clearSessionExpired();
   }
 
   return (
     <AuthContext.Provider value={{
       user,
+      ratingCount,
       token,
       loading,
       sessionExpired,

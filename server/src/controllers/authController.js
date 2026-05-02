@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import userRepository from '../repositories/userRepository.js';
+import ratingRepository from '../repositories/ratingRepository.js';
 import { signToken } from '../utils/jwt.js';
 import { env } from '../config/env.js';
 import { sendVerificationEmail } from '../services/emailService.js';
@@ -88,8 +89,17 @@ export async function login(req, res, next) {
   }
 }
 
-export async function me(req, res) {
-  res.json({ user: req.user });
+export async function me(req, res, next) {
+  try {
+    // ratingCount is a sibling field — kept off req.user to avoid muddying
+    // the safeUser shape for callers that consume it elsewhere. The
+    // bulk-privacy confirmation modal on the Profile page is the primary
+    // consumer.
+    const ratingCount = await ratingRepository.countByUser(req.user._id);
+    res.json({ user: req.user, ratingCount });
+  } catch (err) {
+    next(err);
+  }
 }
 
 export function googleCallback(req, res) {

@@ -3,9 +3,13 @@ import { useParams, Link, Navigate } from 'react-router-dom';
 import { usersApi } from '../api/users.js';
 import { useAuth } from '../hooks/useAuth.js';
 import Avatar from '../components/ui/Avatar.jsx';
+import Button from '../components/ui/Button.jsx';
 import StatCard from '../components/StatCard.jsx';
+import StarRating from '../components/ui/StarRating.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 import FollowButton from '../components/FollowButton.jsx';
+import WorkCard from '../components/WorkCard.jsx';
+import { resolvePosterSrc } from '../utils/image.js';
 
 // Same icon set as the token-based ProfileShare. Kept co-located with the
 // consumer rather than lifted to a shared module — both files are short,
@@ -38,6 +42,14 @@ export default function UserProfile() {
   // follow count, untouched by the viewer following them.
   const [isFollowing, setIsFollowing] = useState(false);
   const [followerCount, setFollowerCount] = useState(0);
+  // Ratings state is lifted out of `data` because load-more accumulates
+  // pages — `data.ratings` only ever holds the most recently fetched
+  // page, while `ratings` here is the running concatenation rendered in
+  // the grid.
+  const [ratings, setRatings] = useState([]);
+  const [ratingsPage, setRatingsPage] = useState(1);
+  const [ratingsTotal, setRatingsTotal] = useState(0);
+  const [loadingMoreRatings, setLoadingMoreRatings] = useState(false);
 
   // Fetch the profile data. AbortController cancels in-flight requests if
   // the route param changes mid-fetch (rare on this page, but cheap).
@@ -47,6 +59,9 @@ export default function UserProfile() {
     setLoading(true);
     setNotFound(false);
     setData(null);
+    setRatings([]);
+    setRatingsPage(1);
+    setRatingsTotal(0);
     usersApi
       .getProfileByUsername(paramUsername, { signal: controller.signal })
       .then((res) => {
@@ -54,6 +69,9 @@ export default function UserProfile() {
         setData(res.data);
         setIsFollowing(res.data?.isFollowing ?? false);
         setFollowerCount(res.data?.followerCount ?? 0);
+        setRatings(res.data?.ratings?.items ?? []);
+        setRatingsPage(res.data?.ratings?.page ?? 1);
+        setRatingsTotal(res.data?.ratings?.total ?? 0);
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
@@ -65,6 +83,28 @@ export default function UserProfile() {
       });
     return () => controller.abort();
   }, [paramUsername]);
+
+  // Load-more re-calls the same profile endpoint with ?page=N and
+  // appends the new batch of ratings. The other response fields
+  // (counts, lists, stats) don't shift between pages, so we ignore
+  // them on subsequent fetches and only consume `ratings`.
+  async function loadMoreRatings() {
+    if (loadingMoreRatings) return;
+    const nextPage = ratingsPage + 1;
+    setLoadingMoreRatings(true);
+    try {
+      const res = await usersApi.getProfileByUsername(paramUsername, {
+        params: { page: nextPage },
+      });
+      const incoming = res.data?.ratings?.items ?? [];
+      setRatings((prev) => [...prev, ...incoming]);
+      setRatingsPage(nextPage);
+    } catch {
+      // Silent — viewer can click again or refresh.
+    } finally {
+      setLoadingMoreRatings(false);
+    }
+  }
 
   // Self-redirect: viewer looking at their own /users/:theirusername →
   // bounce to /profile (the auth-only personal dashboard) where they
@@ -189,6 +229,68 @@ export default function UserProfile() {
             <>, {averageRating}★ average</>
           )}
         </p>
+      </section>
+
+      {/* Ratings — paginated WorkCard grid. updatedAt-desc sort, so a
+          re-rate bubbles to the top. Empty-state copy is unconditional
+          since ratings are no longer privacy-gated. */}
+      <section className="space-y-4">
+        <header className="flex items-baseline justify-between gap-3">
+          <h2 className="font-display text-[20px] text-prose-primary">
+            Ratings
+            {ratingsTotal > 0 && (
+              <span className="text-prose-tertiary font-body text-[14px] ml-2 font-normal">
+                ({ratingsTotal})
+              </span>
+            )}
+          </h2>
+        </header>
+
+        {ratingsTotal === 0 ? (
+          <p className="text-prose-tertiary font-body italic text-[14px]">
+            This user hasn&rsquo;t rated anything yet.
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 md:gap-6">
+              {ratings.map((r) => {
+                // Adapter from Rating shape to WorkCard's `item` prop.
+                // vote_average: null suppresses WorkCard's TMDB-stars row
+                // so the user's personal stars below are the only ones
+                // visible in the cell — same pattern MyRatings uses.
+                const cardItem = {
+                  id: r.workId,
+                  workType: r.workType,
+                  title: r.movieSnapshot?.title ?? '',
+                  poster_url: resolvePosterSrc(r.movieSnapshot?.posterPath),
+                  release_date: r.movieSnapshot?.releaseDate ?? null,
+                  vote_average: null,
+                };
+                return (
+                  <div key={r._id} className="flex flex-col gap-3">
+                    <WorkCard item={cardItem} workType={r.workType} />
+                    <StarRating value={r.value} readOnly size="sm" />
+                  </div>
+                );
+              })}
+            </div>
+
+            {ratings.length < ratingsTotal && (
+              <div className="flex justify-center pt-2">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={loadMoreRatings}
+                  disabled={loadingMoreRatings}
+                >
+                  {loadingMoreRatings
+                    ? 'Loading…'
+                    : `Load more (${ratingsTotal - ratings.length} left)`}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
       </section>
 
       {/* Quotes board — only when the owner has published one */}
