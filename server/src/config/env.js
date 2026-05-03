@@ -16,4 +16,8 @@ export const env = {
   CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
   FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:5173',
   RESEND_API_KEY: process.env.RESEND_API_KEY,
+  // Strict-string match: any value other than the literal 'true' (including
+  // 'false', '1', or unset) resolves to false. Avoids the gotcha where a
+  // bare !!process.env.X turns the string 'false' into truthy.
+  REQUIRE_EMAIL_VERIFICATION: process.env.REQUIRE_EMAIL_VERIFICATION === 'true',
 };

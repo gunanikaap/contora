@@ -27,27 +27,41 @@ export async function register(req, res, next) {
       return res.status(409).json({ error: 'Username already taken' });
     }
 
-    const verificationToken = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    // Branch on the env flag rather than wrapping individual fields:
+    // verification-on still needs the token + email send pipeline,
+    // verification-off creates the account already-verified and skips
+    // both. Keeps the create payload tight in each branch.
+    let user;
+    if (env.REQUIRE_EMAIL_VERIFICATION) {
+      const verificationToken = crypto.randomBytes(32).toString('hex');
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-    const user = await userRepository.create({
-      email,
-      username,
-      password,
-      emailVerified: false,
-      emailVerificationToken: verificationToken,
-      emailVerificationTokenExpiresAt: expiresAt,
-      lastVerificationEmailSentAt: new Date(),
-    });
+      user = await userRepository.create({
+        email,
+        username,
+        password,
+        emailVerified: false,
+        emailVerificationToken: verificationToken,
+        emailVerificationTokenExpiresAt: expiresAt,
+        lastVerificationEmailSentAt: new Date(),
+      });
 
-    // Email-send failures don't block account creation — the account
-    // exists, and the user can request a fresh link via
-    // /api/auth/resend-verification. Logging the error gives operators a
-    // signal without surfacing internal failure to the client.
-    try {
-      await sendVerificationEmail(user.email, user.username, verificationToken);
-    } catch (err) {
-      console.error('[auth.register] sendVerificationEmail failed:', err.message);
+      // Email-send failures don't block account creation — the account
+      // exists, and the user can request a fresh link via
+      // /api/auth/resend-verification. Logging the error gives operators a
+      // signal without surfacing internal failure to the client.
+      try {
+        await sendVerificationEmail(user.email, user.username, verificationToken);
+      } catch (err) {
+        console.error('[auth.register] sendVerificationEmail failed:', err.message);
+      }
+    } else {
+      user = await userRepository.create({
+        email,
+        username,
+        password,
+        emailVerified: true,
+      });
     }
 
     res.status(201).json({
@@ -77,7 +91,9 @@ export async function login(req, res, next) {
     // `code` discriminator to render an inline resend panel rather than a
     // generic "invalid credentials" message — so the email travels with
     // the response body for the resend button to use.
-    if (!user.emailVerified) {
+    // Skipped entirely when REQUIRE_EMAIL_VERIFICATION is off — every
+    // account is treated as verified at login.
+    if (env.REQUIRE_EMAIL_VERIFICATION && !user.emailVerified) {
       return res.status(403).json({ code: 'EMAIL_NOT_VERIFIED', email: user.email });
     }
 
@@ -109,6 +125,9 @@ export function googleCallback(req, res) {
 
 export async function verifyEmail(req, res, next) {
   try {
+    if (!env.REQUIRE_EMAIL_VERIFICATION) {
+      return res.status(404).json({ error: 'Email verification is disabled' });
+    }
     const { token } = req.query;
     if (!token || typeof token !== 'string') {
       return res.status(400).json({ error: 'INVALID' });
@@ -143,6 +162,9 @@ const RESEND_COOLDOWN_MS = 60 * 1000;
 
 export async function resendVerification(req, res, next) {
   try {
+    if (!env.REQUIRE_EMAIL_VERIFICATION) {
+      return res.status(404).json({ error: 'Email verification is disabled' });
+    }
     const { email } = req.body;
 
     const user = await userRepository.findByEmailWithVerificationFields(email);
