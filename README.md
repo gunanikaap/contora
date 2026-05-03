@@ -1,4 +1,4 @@
-# CineVerse — The Intelligent Movie Universe Explorer
+# Contora — The Intelligent Movie Universe Explorer
 
 A MERN-stack web application for discovering movies and anime, with personalized recommendations, watchlists, and role-based access (Guest, User, Admin).
 

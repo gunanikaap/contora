@@ -53,7 +53,7 @@ export default function Settings() {
     setSuccess(null);
     try {
       const response = await exportApi.download({ category, format });
-      const filename = `cineverse-${category}-${todayIso()}.${format}`;
+      const filename = `contora-${category}-${todayIso()}.${format}`;
       triggerDownload(response.data, filename);
       setSuccess(`Downloaded ${filename}`);
     } catch {

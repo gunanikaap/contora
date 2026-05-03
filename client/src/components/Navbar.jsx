@@ -114,7 +114,7 @@ export default function Navbar() {
         to="/"
         className="font-display font-normal text-[26px] text-prose-primary tracking-[-0.01em] hover:text-lavender transition-colors duration-200"
       >
-        CineVerse<span className="text-cyan-accent italic font-display" aria-hidden="true">.</span>
+        Contora<span className="text-cyan-accent italic font-display" aria-hidden="true">.</span>
       </Link>
 
       <div className="flex items-center gap-6">

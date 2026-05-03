@@ -10,7 +10,7 @@ export default function ShareChrome({ children }) {
           to="/"
           className="font-display font-normal text-[26px] text-prose-primary tracking-[-0.01em] hover:text-lavender transition-colors duration-200"
         >
-          CineVerse<span className="text-cyan-accent italic font-display" aria-hidden="true">.</span>
+          Contora<span className="text-cyan-accent italic font-display" aria-hidden="true">.</span>
         </Link>
       </header>
       <div className="flex-1">{children}</div>
@@ -19,7 +19,7 @@ export default function ShareChrome({ children }) {
           to="/register"
           className="font-display italic text-[14px] text-lavender hover:text-lavender-hover transition-colors duration-200"
         >
-          Make your own archive at CineVerse →
+          Make your own archive at Contora →
         </Link>
       </footer>
     </div>

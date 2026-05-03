@@ -23,7 +23,7 @@ function todayIso() {
 }
 
 function setDownloadHeaders(res, category, format) {
-  const filename = `cineverse-${category}-${todayIso()}.${format}`;
+  const filename = `contora-${category}-${todayIso()}.${format}`;
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader(
     'Content-Type',

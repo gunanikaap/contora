@@ -21,20 +21,20 @@ function getResendClient() {
 export async function sendVerificationEmail(toEmail, username, token) {
   const verificationUrl = `${env.FRONTEND_URL}/verify-email?token=${token}`;
 
-  const subject = 'Verify your CineVerse email';
+  const subject = 'Verify your Contora email';
 
   const html = `<!DOCTYPE html>
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>Verify your CineVerse email</title>
+    <title>Verify your Contora email</title>
   </head>
   <body style="margin:0;padding:0;background-color:#fafaf9;font-family:Georgia,'Times New Roman',serif;color:#1c1c1e;">
     <div style="max-width:520px;margin:0 auto;padding:48px 32px;">
-      <h1 style="margin:0 0 32px 0;font-size:22px;font-weight:normal;letter-spacing:-0.01em;color:#1c1c1e;">CineVerse</h1>
+      <h1 style="margin:0 0 32px 0;font-size:22px;font-weight:normal;letter-spacing:-0.01em;color:#1c1c1e;">Contora</h1>
 
       <p style="font-size:16px;line-height:1.6;color:#1c1c1e;margin:0 0 20px 0;">
-        A new CineVerse account was created with this address.
+        A new Contora account was created with this address.
       </p>
 
       <p style="font-size:16px;line-height:1.6;color:#1c1c1e;margin:0 0 32px 0;">
@@ -52,7 +52,7 @@ export async function sendVerificationEmail(toEmail, username, token) {
   </body>
 </html>`;
 
-  const text = `A new CineVerse account was created with this address.
+  const text = `A new Contora account was created with this address.
 
 To finish setting it up, verify your email:
 
@@ -63,7 +63,7 @@ this message — no account will be created.`;
 
   const client = getResendClient();
   const { data, error } = await client.emails.send({
-    from: 'CineVerse <onboarding@resend.dev>',
+    from: 'Contora <onboarding@resend.dev>',
     to: toEmail,
     subject,
     html,

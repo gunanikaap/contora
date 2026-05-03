@@ -291,7 +291,7 @@ export default function Profile() {
       await refreshUser();
     }
     try {
-      const result = await shareOrCopy({ title: 'My CineVerse archive', url });
+      const result = await shareOrCopy({ title: 'My Contora archive', url });
       if (result === 'copied') showSuccess('Link copied.');
     } catch {
       // ignore

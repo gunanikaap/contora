@@ -66,7 +66,7 @@ export default function QuotesBoardShare() {
             to="/"
             className="inline-block text-lavender hover:text-lavender-hover font-body text-[14px] mt-2"
           >
-            Back to CineVerse &rarr;
+            Back to Contora &rarr;
           </Link>
         </div>
       </ShareChrome>

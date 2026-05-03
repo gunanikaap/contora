@@ -139,7 +139,7 @@ export default function UserProfile() {
             to="/"
             className="inline-block text-lavender hover:text-lavender-hover transition-colors duration-200 font-body text-[14px]"
           >
-            Back to CineVerse →
+            Back to Contora →
           </Link>
         </div>
       </div>
