@@ -33,3 +33,5 @@ Thumbs.db
 coverage/
 .nyc_output/
 .phase5_token
+.claude/
+cineverse-db-backup/
