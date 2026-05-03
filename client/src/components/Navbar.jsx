@@ -122,6 +122,7 @@ export default function Navbar() {
         <NavLink to="/search" className={navLinkClass}>Search</NavLink>
         {user ? (
           <>
+            <NavLink to="/feed" className={navLinkClass}>Feed</NavLink>
             <NavLink to="/watchlist" className={navLinkClass}>Saved for Later</NavLink>
             <NavLink to="/watched" className={navLinkClass}>Consumed</NavLink>
             <NavLink to="/lists" className={navLinkClass}>Collections</NavLink>

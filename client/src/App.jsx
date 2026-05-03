@@ -45,6 +45,7 @@ const ParallelUniverse = lazy(() => import('./pages/ParallelUniverse.jsx'));
 const ParallelUniverseWork = lazy(() => import('./pages/ParallelUniverseWork.jsx'));
 const UserProfile = lazy(() => import('./pages/UserProfile.jsx'));
 const UserListPage = lazy(() => import('./pages/UserListPage.jsx'));
+const Feed = lazy(() => import('./pages/Feed.jsx'));
 const AdminFlagged = lazy(() => import('./pages/AdminFlagged.jsx'));
 
 // Public share pages — no auth, no navbar. Each splits into its own chunk.
@@ -160,6 +161,10 @@ function AppLayout() {
               <Route
                 path="/lists/:listId"
                 element={<ProtectedRoute><ListDetail /></ProtectedRoute>}
+              />
+              <Route
+                path="/feed"
+                element={<ProtectedRoute><Feed /></ProtectedRoute>}
               />
               <Route
                 path="/parallel"
