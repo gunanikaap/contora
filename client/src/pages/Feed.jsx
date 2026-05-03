@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Search } from 'lucide-react';
 import { feedApi } from '../api/feed.js';
+import { usersApi } from '../api/users.js';
 import FeedItem from '../components/FeedItem.jsx';
+import UserRow from '../components/UserRow.jsx';
 import Button from '../components/ui/Button.jsx';
 import Spinner from '../components/ui/Spinner.jsx';
 
@@ -9,6 +12,13 @@ import Spinner from '../components/ui/Spinner.jsx';
 // older than the boundary timestamp. Server returns `isEmpty: true` when
 // the viewer follows nobody; otherwise empty results just mean the
 // followees haven't posted in this window.
+//
+// Empty state embeds an inline people-search so a fresh viewer can find
+// folks to follow without leaving the page. Debounced 300ms with a
+// 2-char minimum to keep request volume sane on rapid typing.
+
+const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_MIN_CHARS = 2;
 
 export default function Feed() {
   const [items, setItems] = useState([]);
@@ -18,31 +28,83 @@ export default function Feed() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
+  // Inline-search state. Only consulted by the empty state, but lives at
+  // the top level so a successful follow can call loadFeed without
+  // remounting an embedded child.
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState(false);
+  const [searched, setSearched] = useState(false);
+  // Per-session record of who the viewer has followed via this surface.
+  // Used to flip each result's button to "Following" without an extra
+  // backend lookup per result. Resets on page reload — acceptable for
+  // a transient empty-state interaction.
+  const [followedInSession, setFollowedInSession] = useState(() => new Set());
+
+  const loadFeed = useCallback(async () => {
     setLoading(true);
     setError(false);
-    feedApi
-      .getFeed()
-      .then((res) => {
-        if (cancelled) return;
-        setItems(res.data?.items ?? []);
-        setNextCursor(res.data?.nextCursor ?? null);
-        setIsEmpty(Boolean(res.data?.isEmpty));
-      })
-      .catch((err) => {
-        if (cancelled || err?.name === 'CanceledError' || err?.name === 'SessionExpiredError') {
-          return;
-        }
-        setError(true);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    try {
+      const res = await feedApi.getFeed();
+      setItems(res.data?.items ?? []);
+      setNextCursor(res.data?.nextCursor ?? null);
+      setIsEmpty(Boolean(res.data?.isEmpty));
+    } catch (err) {
+      if (err?.name === 'CanceledError' || err?.name === 'SessionExpiredError') return;
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadFeed();
+  }, [loadFeed]);
+
+  // Debounced search. Inline pattern — single consumer, no shared hook.
+  // <2 chars clears results without firing; otherwise wait 300ms after
+  // the last keystroke, then fetch. Cleanup cancels the pending timer
+  // so a fast typist doesn't fan out a request per character.
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < SEARCH_MIN_CHARS) {
+      setSearchResults([]);
+      setSearched(false);
+      setSearchError(false);
+      return undefined;
+    }
+    const handle = setTimeout(async () => {
+      setSearchLoading(true);
+      setSearchError(false);
+      try {
+        const res = await usersApi.searchUsers(q);
+        setSearchResults(res.data?.users ?? []);
+        setSearched(true);
+      } catch {
+        setSearchError(true);
+      } finally {
+        setSearchLoading(false);
+      }
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(handle);
+  }, [searchQuery]);
+
+  function handleFollowChange(userId, nextIsFollowing) {
+    setFollowedInSession((prev) => {
+      const next = new Set(prev);
+      if (nextIsFollowing) next.add(userId);
+      else next.delete(userId);
+      return next;
+    });
+    // Refetch only on follow — the new followee may have activity worth
+    // surfacing, which would lift the page out of the empty state. On
+    // unfollow there's nothing new to show; we'd just be re-running the
+    // same query for no reason.
+    if (nextIsFollowing) {
+      loadFeed();
+    }
+  }
 
   async function loadMore() {
     if (loadingMore || !nextCursor) return;
@@ -96,11 +158,66 @@ export default function Feed() {
       )}
 
       {showEmpty && (
-        <div className="py-16 text-center max-w-[480px] mx-auto">
-          <p className="text-prose-secondary font-body italic text-[14px] leading-relaxed">
+        <div className="py-12 max-w-[480px] mx-auto space-y-6">
+          <p className="text-prose-secondary font-body italic text-[14px] leading-relaxed text-center">
             Your feed is quiet — follow some people to see their ratings and
             variations here.
           </p>
+
+          <div className="space-y-3">
+            <div className="relative">
+              <Search
+                size={16}
+                aria-hidden="true"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-prose-tertiary pointer-events-none"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search for people to follow…"
+                aria-label="Search users"
+                className="w-full bg-bg-elevated border-[0.5px] border-border-subtle rounded-lg pl-10 pr-4 py-3 text-[14px] text-prose-primary placeholder:text-prose-tertiary focus:outline-none focus:border-lavender transition-colors duration-200"
+              />
+            </div>
+
+            {searchLoading && (
+              <p className="text-[12px] text-prose-tertiary font-body italic px-2">
+                Searching…
+              </p>
+            )}
+
+            {searchError && (
+              <p className="text-[13px] text-state-danger font-body italic px-2">
+                Couldn&rsquo;t search right now.
+              </p>
+            )}
+
+            {!searchLoading && !searchError && searchResults.length > 0 && (
+              <ul className="space-y-3">
+                {searchResults.map((u) => (
+                  <UserRow
+                    key={u._id}
+                    user={u}
+                    bio={u.bio}
+                    showFollow
+                    isFollowing={followedInSession.has(u._id)}
+                    onFollowChange={(next) => handleFollowChange(u._id, next)}
+                  />
+                ))}
+              </ul>
+            )}
+
+            {!searchLoading
+              && !searchError
+              && searched
+              && searchResults.length === 0
+              && searchQuery.trim().length >= SEARCH_MIN_CHARS && (
+              <p className="text-[13px] text-prose-tertiary font-body italic px-2 text-center">
+                No users found for &ldquo;{searchQuery.trim()}&rdquo;.
+              </p>
+            )}
+          </div>
         </div>
       )}
 

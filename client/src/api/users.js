@@ -43,4 +43,10 @@ export const usersApi = {
   getFollowing(username, params = {}, config = {}) {
     return apiClient.get(`/users/${encodeURIComponent(username)}/following`, { params, ...config });
   },
+
+  // Inline people-search. Server caps results at 10 (max 20); no pagination.
+  // Used by the Feed empty state to find people to follow.
+  searchUsers(q, config = {}) {
+    return apiClient.get('/users/search', { params: { q }, ...config });
+  },
 };
