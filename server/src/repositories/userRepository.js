@@ -28,6 +28,28 @@ const userRepository = {
     return User.findById(id);
   },
 
+  // Case-insensitive contains-match on username. Used by the inline
+  // people-search on the Feed empty state. $regex on a short, indexed
+  // field with a hard-capped limit is safe — no full-collection-scan
+  // exposure. emailVerified gate excludes accounts that haven't
+  // confirmed their email yet (under REQUIRE_EMAIL_VERIFICATION=true);
+  // when the flag is off, every account registers verified, so the
+  // filter is a no-op rather than a regression.
+  // `exclude` removes a single user-id from results — typically the
+  // requester, so the search surface doesn't offer self-follow which
+  // would 400 at the Follow model's pre-save validator anyway.
+  async searchByUsername(query, { limit = 10, exclude } = {}) {
+    const filter = {
+      username: { $regex: query, $options: 'i' },
+      emailVerified: true,
+    };
+    if (exclude) filter._id = { $ne: exclude };
+    return User.find(filter, { _id: 1, username: 1, bio: 1 })
+      .sort({ username: 1 })
+      .limit(Math.min(limit, 20))
+      .lean();
+  },
+
   findByGoogleId(googleId) {
     return User.findOne({ googleId });
   },
