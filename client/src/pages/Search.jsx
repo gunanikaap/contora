@@ -396,13 +396,13 @@ export default function Search() {
     <div className="max-w-[1100px] mx-auto px-5 md:px-8 py-10 md:py-14">
       <section className="mb-10 md:mb-12">
         <p className="text-[12px] text-cyan-accent uppercase tracking-[0.2em] font-body font-medium mb-5">
-          Find a story
+          Explore
         </p>
         <h1 className="font-display font-light text-[36px] md:text-[48px] tracking-[-0.01em] text-prose-primary mb-5 leading-[1.05]">
           Search
         </h1>
         <p className="font-display italic text-body-l text-prose-secondary max-w-[560px]">
-          A single search, across every story.
+          One search. Every medium.
         </p>
       </section>
 
@@ -448,18 +448,18 @@ export default function Search() {
 
       {!loading && !error && showFirstVisit && (
         <p className="text-prose-tertiary font-body italic text-center py-20">
-          Begin typing. Results will follow.
+          Type anything — a title, a mood, a half-remembered name.
         </p>
       )}
 
       {showAllEmpty && (
         <div className="text-center py-20 space-y-3">
           <p className="text-prose-tertiary font-body italic">
-            Nothing yet. Try a different word.
+            No matches. Try something broader.
           </p>
           {failedProviders.length > 0 && (
             <p className="text-[12px] text-prose-tertiary font-body">
-              Some sources are unavailable right now ({failedProviders.join(', ')}).
+              Some sources are unavailable right now.
             </p>
           )}
         </div>
@@ -469,7 +469,7 @@ export default function Search() {
         <>
           {failedProviders.length > 0 && (
             <p className="text-[12px] text-prose-tertiary mb-4 font-body">
-              Some sources are unavailable right now ({failedProviders.join(', ')}).
+              Some sources are unavailable right now.
             </p>
           )}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5">
