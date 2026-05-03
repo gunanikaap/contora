@@ -216,7 +216,7 @@ export default function Home() {
           A library of your own
         </p>
         <div className="flex flex-col items-start gap-3 md:flex-row md:items-center md:gap-6 mb-6">
-          <h1 className="font-display uppercase text-[44px] md:text-display-xl tracking-[-0.01em] text-prose-primary leading-[1.05]">
+          <h1 className="font-display uppercase text-[36px] sm:text-[44px] md:text-display-xl tracking-[-0.01em] text-prose-primary leading-[1.05]">
             Stories
           </h1>
           <div className="flex flex-col items-start gap-2 text-h3 text-lavender font-display italic uppercase">

@@ -338,7 +338,7 @@ export default function Profile() {
   return (
     <div className="max-w-[1100px] mx-auto px-5 md:px-8 py-10 md:py-14">
       {/* Identity */}
-      <header className="mb-12 flex items-start gap-5 md:gap-6">
+      <header className="mb-12 flex flex-col sm:flex-row items-start gap-5 md:gap-6">
         <Avatar
           src={user.avatar}
           initials={user.username}
