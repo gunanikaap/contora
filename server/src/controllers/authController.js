@@ -67,6 +67,12 @@ export async function register(req, res, next) {
     res.status(201).json({
       message: 'Account created — check your email to verify.',
       email: user.email,
+      // Surfaced to the client so the post-register navigate can branch
+      // between /verify-email-sent (flag on) and /login (flag off).
+      // Without this, the frontend can't tell which mode the server is
+      // running in and falls through to the verify-sent page even when
+      // the account is already verified.
+      requiresVerification: env.REQUIRE_EMAIL_VERIFICATION,
     });
   } catch (err) {
     next(err);

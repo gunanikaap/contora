@@ -32,11 +32,19 @@ export default function Register() {
     setSubmitting(true);
     try {
       const data = await register({ email: form.email, username: form.username, password: form.password });
-      // Email verification flow: server responded 201 {message, email}, no
-      // JWT. The address goes into route state so the next page can show
-      // it without refetching, and survives a hard refresh via the page's
-      // own redirect-to-login fallback when state is missing.
-      navigate('/verify-email-sent', { state: { email: data.email } });
+      // Branch on the server's verification mode. When the
+      // REQUIRE_EMAIL_VERIFICATION flag is on, the new account starts
+      // unverified and we route to /verify-email-sent (the address goes
+      // into route state so the next page can show it without refetching,
+      // and survives a hard refresh via the page's own redirect-to-login
+      // fallback when state is missing). When the flag is off, the new
+      // account is already verified — skip the inbox-check page and
+      // route straight to /login.
+      if (data.requiresVerification) {
+        navigate('/verify-email-sent', { state: { email: data.email } });
+      } else {
+        navigate('/login', { state: { registered: true } });
+      }
     } catch (err) {
       const data = err.response?.data;
       setServerError(data?.error ?? data?.errors?.[0]?.msg ?? 'Couldn’t create the account. Please try again.');
