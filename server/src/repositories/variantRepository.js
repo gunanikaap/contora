@@ -99,6 +99,25 @@ const variantRepository = {
     ).populate(POPULATE_AUTHOR);
   },
 
+  // Activity-feed source. Returns public, non-hidden variants authored by
+  // any user in `userIds`, optionally older than `cursor` for pagination.
+  // Lean so the feed controller can build a uniform wire shape without
+  // hydrating Mongoose documents — drops .populate's chained methods,
+  // controller projects fields off the populated author plain object.
+  async findByUserIds(userIds, { cursor, limit = 20 } = {}) {
+    const filter = {
+      userId: { $in: userIds },
+      isPublic: true,
+      isHidden: { $ne: true },
+    };
+    if (cursor) filter.createdAt = { $lt: new Date(cursor) };
+    return Variant.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .populate(POPULATE_AUTHOR)
+      .lean();
+  },
+
   findById(id) {
     return Variant.findById(id).populate(POPULATE_AUTHOR);
   },

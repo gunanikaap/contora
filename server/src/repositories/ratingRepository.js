@@ -49,6 +49,24 @@ const ratingRepository = {
     return Rating.countDocuments({ userId });
   },
 
+  // Activity-feed source. Returns the most recent ratings authored by any
+  // user in `userIds`, optionally older than `cursor` (ISO date string)
+  // for pagination. Cursor uses strict $lt against createdAt — items
+  // sharing the boundary tick get dropped on the next page, which is
+  // an acceptable miss at this scale (university project, low write rate).
+  // Author is populated lean so the controller can build the wire shape
+  // without a Mongoose hydration step.
+  async findByUserIds(userIds, { cursor, limit = 20 } = {}) {
+    const filter = { userId: { $in: userIds } };
+    if (cursor) filter.createdAt = { $lt: new Date(cursor) };
+    return Rating.find(filter)
+      .select('_id userId workType workId movieSnapshot value createdAt')
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .populate({ path: 'userId', select: 'username' })
+      .lean();
+  },
+
   findByMovie(movieId) {
     return Rating.find({ workType: 'movie', movieId: Number(movieId) }).sort({ createdAt: -1 });
   },

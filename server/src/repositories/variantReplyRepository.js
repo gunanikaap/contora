@@ -29,6 +29,27 @@ const variantReplyRepository = {
     return { items, total, page, pageSize };
   },
 
+  // Activity-feed source. Returns non-hidden replies authored by any user
+  // in `userIds`, optionally older than `cursor` for pagination. The
+  // variantId populate carries enough context (workTitle/Type/Id + variant
+  // author username) to render "@user replied to @author's variation on
+  // {workTitle}" without a follow-up fetch.
+  async findByUserIds(userIds, { cursor, limit = 20 } = {}) {
+    const filter = { userId: { $in: userIds }, isHidden: { $ne: true } };
+    if (cursor) filter.createdAt = { $lt: new Date(cursor) };
+    return VariantReply.find(filter)
+      .select('_id userId variantId body createdAt')
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .populate({ path: 'userId', select: 'username' })
+      .populate({
+        path: 'variantId',
+        select: 'workTitle workType workId userId',
+        populate: { path: 'userId', select: 'username' },
+      })
+      .lean();
+  },
+
   findById(id) {
     return VariantReply.findById(id).populate(POPULATE_AUTHOR);
   },

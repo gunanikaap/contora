@@ -29,6 +29,7 @@ import commentRoutes from './src/routes/commentRoutes.js';
 import listRoutes from './src/routes/listRoutes.js';
 import variantRoutes from './src/routes/variantRoutes.js';
 import variantReplyRoutes from './src/routes/variantReplyRoutes.js';
+import feedRoutes from './src/routes/feedRoutes.js';
 import adminRoutes from './src/routes/adminRoutes.js';
 import passport from './src/config/passport.js';
 import { notFoundHandler, errorHandler } from './src/middleware/errorHandler.js';
@@ -87,6 +88,7 @@ app.use('/api/variants', variantRoutes);
 // and /replies/:id) sit at their natural addresses without colliding with
 // /api/variants above.
 app.use('/api', variantReplyRoutes);
+app.use('/api/feed', feedRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.use(notFoundHandler);
