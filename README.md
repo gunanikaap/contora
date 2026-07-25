@@ -40,7 +40,7 @@ docker compose up --build
 The app will be available at:
 - Frontend: http://localhost:5173
 - Backend API: http://localhost:5000/api
-- MongoDB: localhost:27017
+- MongoDB: localhost:27018 by default when using Docker Compose (`MONGO_PORT` can override this)
 
 ### Stopping
 

@@ -1,7 +1,6 @@
 services:
   mongo:
     image: mongo:7
-    container_name: cineverse-mongo
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
@@ -9,7 +8,7 @@ services:
     volumes:
       - mongo_data:/data/db
     ports:
-      - "27017:27017"
+      - "${MONGO_PORT:-27018}:27017"
     networks:
       - cineverse-net
 
@@ -17,7 +16,6 @@ services:
     build:
       context: ./server
       dockerfile: Dockerfile
-    container_name: cineverse-server
     restart: unless-stopped
     env_file:
       - .env
@@ -48,10 +46,10 @@ services:
     build:
       context: ./client
       dockerfile: Dockerfile
-    container_name: cineverse-client
     restart: unless-stopped
     environment:
-      VITE_API_URL: ${VITE_API_URL}
+      VITE_API_URL: /api
+      VITE_API_PROXY_TARGET: http://server:5000
     ports:
       - "5173:5173"
     depends_on:

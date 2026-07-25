@@ -1,5 +1,33 @@
 import dotenv from 'dotenv';
-dotenv.config();
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+// The server package is usually run from /server, while the shared .env lives
+// at the project root. Load both locations without overriding real environment
+// variables supplied by Docker or a hosting provider.
+dotenv.config({ path: resolve(__dirname, '../../../.env') });
+dotenv.config({ path: resolve(__dirname, '../../.env') });
+
+function splitOrigins(value) {
+  return String(value ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
+
+const frontendUrl =
+  process.env.FRONTEND_URL ||
+  process.env.CLIENT_URL ||
+  process.env.APP_URL ||
+  'http://localhost:5173';
+
+const clientUrl =
+  process.env.CLIENT_URL ||
+  process.env.APP_URL ||
+  process.env.FRONTEND_URL ||
+  frontendUrl;
 
 export const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
@@ -13,8 +41,9 @@ export const env = {
   TMDB_API_KEY: process.env.TMDB_API_KEY,
   TMDB_BASE_URL: process.env.TMDB_BASE_URL || 'https://api.themoviedb.org/3',
   GOOGLE_BOOKS_API_KEY: process.env.GOOGLE_BOOKS_API_KEY,
-  CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
-  FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:5173',
+  CLIENT_URL: clientUrl,
+  CLIENT_ORIGINS: splitOrigins(clientUrl),
+  FRONTEND_URL: frontendUrl,
   RESEND_API_KEY: process.env.RESEND_API_KEY,
   // Strict-string match: any value other than the literal 'true' (including
   // 'false', '1', or unset) resolves to false. Avoids the gotcha where a
